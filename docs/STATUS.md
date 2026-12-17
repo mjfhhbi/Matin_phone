@@ -3,13 +3,14 @@
 ## Source integration
 - [x] Matin Phone repository initialized.
 - [x] EZcall source pinned to upstream release `android-0.1.81-0.1.58` (commit `ec57261d825beb30eb2aeb9e9cf207056506c8f6`).
-- [x] Android Sender and Receiver debug APKs built; Android unit tests passed on run 24 (Android job succeeded).
+- [x] Android Sender and Receiver debug APKs built; Android unit tests passed on run 25 (Android job succeeded).
 - [x] Android debug APK artifact downloaded and inspected: Sender and Receiver APKs exist. They are upstream debug builds, not yet branded or offline-patched Matin Phone releases.
 - [x] Cross-platform CI runs the static offline scanner and its unit tests.
 - [x] iOS 16 simulator build and Swift protocol fixtures passed in an earlier run.
 - [x] Reduced iOS sideload preparation removes optional app-extension embedding, uses a minimal entitlement file, and falls back to app-local storage.
-- [ ] Verify the current iOS 16+ main-app simulator build and unsigned device IPA (run 25 in progress at last check).
-- [ ] Verify Android 8/9 Receiver compatibility probe (run 25 in progress at last check; non-blocking).
+- [x] Verify iOS 16+ simulator build, Swift protocol fixtures, and unsigned device IPA (run 25 succeeded).
+- [x] Verify Android Sender/Receiver build and unit tests (run 25 succeeded).
+- [ ] Review the Android 8/9 Receiver compatibility probe result separately; its step is configured as non-blocking and does not establish physical-device support.
 - [ ] Rebrand Android package IDs and app labels to Matin Phone.
 - [ ] Disable upstream internet relay, remote signaling, telemetry upload, and automatic update checks.
 - [ ] Add local-only call notification actions for iOS when PushKit is removed.
@@ -22,7 +23,7 @@
 
 ## Current interpretation
 
-The available Android APKs are **upstream debug builds**, not yet branded Matin Phone packages. The APK artifact contains separate Sender and Receiver APKs. The iOS main-app target is being built at iOS 16+ without embedded Widget/AutoFill extensions and with a minimal entitlement file. The CI device build is intended to package an **unsigned** IPA; it is not directly installable until the user re-signs it with AltStore/Sideloadly or a developer certificate. No physical iPhone has been tested yet.
+The available Android APKs are **upstream debug builds**, not yet branded Matin Phone packages. The APK artifact contains separate Sender and Receiver APKs. The iOS main-app target has been built at iOS 16+ without embedded Widget/AutoFill extensions and with a minimal entitlement file. The downloaded IPA was inspected: bundle ID `com.matinphone.app`, display name `Matin Phone`, MinimumOSVersion `16.0`. It is **unsigned** and not directly installable until re-signed with AltStore/Sideloadly or a developer certificate. No physical iPhone has been tested yet.
 
 ## Legacy iPhone status
 
@@ -46,3 +47,12 @@ The iOS 15 probe failed in core and optional source files that use iOS 16 APIs, 
 - [ ] Verify locked/background operation and reconnect after Bluetooth toggle/reboot.
 - [ ] Test force-quit behavior separately; iOS does not guarantee BLE background wake after force-quit.
 - [ ] Verify Android 9 call-audio limitations on the physical A8.
+
+
+## Latest verified CI run
+- Run: [50152429468](https://github.com/mjfhhbi/Matin_phone/actions/runs/50152429468)
+- Commit: `c5457d4abab9a8591ffbf940bf0725aadd080f95`
+- Android build/tests: success; upstream debug APK artifacts generated.
+- iOS simulator/device build and Swift fixture checks: success; unsigned IPA artifact generated and inspected.
+- Offline audit: job succeeded but reported 57 known remote-path matches; strict-offline release gate was skipped because this was not a release event.
+- Artifacts are temporary GitHub Actions artifacts, not public release assets. No branded offline Android release or signed iOS install package exists yet.
