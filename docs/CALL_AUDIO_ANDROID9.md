@@ -19,13 +19,13 @@ Sources:
 
 ### A. External analog duplex bridge (no root; hardware experiment)
 
-The Galaxy A8 has a 3.5 mm headset connector. A full-duplex analog bridge could in principle connect:
+Samsung's official SM-A530F specification confirms USB-C, Bluetooth 5.0 LE and a 3.5 mm earjack. A full-duplex analog bridge could in principle connect the A8 to a class-compliant USB audio interface on the iPhone 17's USB-C port. iOS-compatible USB audio interfaces are documented by manufacturers, but that does not prove a specific interface/cable will work with this cellular-call route. A full-duplex analog bridge could in principle connect:
 - A8 headset output (remote caller audio) to a USB audio interface input on iPhone.
 - iPhone USB audio interface output (user microphone audio) to the A8 headset microphone input.
 
 This is not a simple passive headphone cable. It needs correct CTIA TRRS wiring, attenuation, DC-bias handling for the headset microphone, isolation against ground loops, and a USB audio interface that supports simultaneous input and output on iOS. The iOS app must open a full-duplex audio session and the Android call must actually route to the wired headset. A hardware prototype and live call test are required before claiming success.
 
-This bypasses Android's restricted digital call-capture API, but may introduce echo, noise, latency, level mismatch, or call-routing incompatibility. No adapter is selected or certified yet.
+This bypasses Android's restricted digital call-capture API, but may introduce echo, noise, latency, level mismatch, or call-routing incompatibility. No adapter is selected or certified yet. Reference: https://www.samsung.com/sg/business/smartphones/galaxy-a/galaxy-a8-sm-a530-sm-a530fzkdxsp/ and https://zoomcorp.com/en/us/news/usb-c_iphone/
 
 ### B. Root/system audio capture (high risk; not guaranteed)
 
