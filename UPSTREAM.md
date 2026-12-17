@@ -1,31 +1,43 @@
 # Upstream source and release record
 
-Matin Phone uses the MIT-licensed open-source project [ehsatn/EZcall](https://github.com/ehsatn/EZcall) as its technical base. The source is included as a Git submodule at `vendor/EZcall`, pinned to the exact commit for the release supplied by the user.
+Matin Phone uses the MIT-licensed open-source project [ehsatn/EZcall](https://github.com/ehsatn/EZcall) as its technical base. The source is included as a Git submodule at `vendor/EZcall`.
 
-## Pinned release
+## Current pinned release
 
-- Release: [android-0.1.79-0.1.56](https://github.com/ehsatn/EZcall/releases/tag/android-0.1.79-0.1.56)
-- Tag commit: `3a06702c911aadcea0dfff2b52a706a59733c038`
-- Published: 2026-12-15
-- Android Sender: 0.1.79
-- Android Receiver: 0.1.56
-- Release notes: when direct connectivity fails, this release can try additional relay servers; new relay endpoints can be added without another app update. The standard APKs target ARMv7 + ARM64; `-arm64.apk` packages are smaller ARM64-only builds.
-- Release assets and SHA-256 digests:
+- Release: [android-0.1.81-0.1.58](https://github.com/ehsatn/EZcall/releases/tag/android-0.1.81-0.1.58)
+- Exact tag commit: `ec57261d825beb30eb2aeb9e9cf207056506c8f6`
+- Published: 2026-12-17
+- Android Sender: 0.1.81 (Android 8+ / API 26)
+- Android Receiver: 0.1.58 (Android 10+ / API 29)
+- iPhone Receiver: iOS 16+
+- Release notes: Shizuku status and permissions, Xiaomi/Redmi/POCO background guidance, bounded audio recovery, improved Bluetooth reconnect after network changes, and connection/response-time diagnostics.
+
+### Official release APK checksums
 
 | Asset | SHA-256 |
 | --- | --- |
-| [`ezcall-sender-0.1.79-release.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-sender-0.1.79-release.apk) | `6af079f577cf60670b82f36b6044030562e6f74058db9889261f6347f69081f7` |
-| [`ezcall-sender-0.1.79-release-arm64.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-sender-0.1.79-release-arm64.apk) | `dcbd190624cfce4bae65ce33fd49ab9f8393ff3c50b05804b32b34b84f034525` |
-| [`ezcall-receiver-0.1.56-release.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-receiver-0.1.56-release.apk) | `a2e8abfef1d78faafbd2b21cb568199b35ea7977928122077e17fd536ab7d49e` |
-| [`ezcall-receiver-0.1.56-release-arm64.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-receiver-0.1.56-release-arm64.apk) | `b9b877ae2694a0afb939e7fabf1825b92cf00f097b59a3c6b6263d021069b2f4` |
-| [`SHA256SUMS.txt`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/SHA256SUMS.txt) | `2c876fd11c73113d6eae73635b6ca4c2e8ba9a48f8b67c984fac4610cb14e04d` |
+| `ezcall-sender-0.1.81-release.apk` | `4a5a5b2e64d5bd574f76f92d5315c32b8cf3d24012c6a04744900c46c9eae699` |
+| `ezcall-sender-0.1.81-release-arm64.apk` | `fcaad48bbd6ccabc2741f90a590fae8461707d26c42ba88bab04d7da42e6ef06` |
+| `ezcall-receiver-0.1.58-release.apk` | `fa60b9d96d16cc425738cfb25e7b92f338e776a849b4d65f7335eadb2ff19f19` |
+| `ezcall-receiver-0.1.58-release-arm64.apk` | `29d82ed0d862968976c850d1cda29ae311d12deb1120018778fd98049363617d` |
+| `SHA256SUMS.txt` | `a4d6d85762dba9103006e182e0082b5e8283a22acdb89f947d2cd6e946fd9785` |
 
-Do not redistribute upstream APKs as Matin Phone builds. The release assets retain the upstream app identity and signing certificate.
+These are upstream release artifacts, not Matin Phone builds. Do not redistribute them under the Matin Phone name or imply that they have passed our offline audit.
+
+## Previous baseline
+
+The repository previously pinned Sender 0.1.79 / Receiver 0.1.56 at commit `3a06702c911aadcea0dfff2b52a706a59733c038`. The pin was advanced to 0.1.81 / 0.1.58 on 2026-12-17 so subsequent CI validates the current upstream source.
 
 ## Offline policy
 
-The release's additional relay-server fallback is an internet feature. It is intentionally out of scope for Matin Phone's fully offline mode. Keep local BLE available; do not configure cloud relay, PushKit wake-up, telemetry, or remote diagnostic upload. The app should clearly report when a local link is unavailable instead of silently falling back to the internet.
+The current upstream release still contains internet-dependent features:
+- Android call wake-up through a remote HTTPS push endpoint.
+- Remote signaling/relay and TURN fallback.
+- iOS APNs/PushKit wake-up and App Attest configuration.
+- Optional remote diagnostic upload.
 
-## Licensing and modifications
+Those paths are not part of Matin Phone's strict offline scope. Preserve local BLE and approved local-network transport while disabling remote signaling, push, cloud diagnostics, and public relay fallback. Do not blindly remove Android's `INTERNET` permission because local TCP sockets may require it; enforce and test a local-destination allowlist in the application layer.
 
-EZcall is MIT-licensed. Its original LICENSE and THIRD_PARTY notices are retained in the submodule. Keep those files when distributing derivative builds. Record Matin Phone changes separately and do not imply that upstream code was authored by Matin Phone.
+## Licensing
+
+EZcall is MIT-licensed. Retain the original LICENSE and third-party notices in the submodule when creating and distributing derivative builds. Record Matin Phone modifications separately and do not imply that upstream code was authored by Matin Phone.
