@@ -38,6 +38,8 @@ git submodule update --init --recursive
 
 ## ساخت نسخهٔ Android
 
+در ویندوز، پس از نصب Git و JDK 21 و Android SDK 36، از ریشهٔ مخزن اجرا کنید: `powershell -ExecutionPolicy Bypass -File .\\scripts\\build-android.ps1`.
+
 پیش‌نیازها: JDK 21 و Android SDK 36. در ویندوز:
 
 ```powershell
