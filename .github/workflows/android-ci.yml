@@ -122,7 +122,7 @@ jobs:
           retention-days: 7
 
   ios:
-    name: iOS main app build and unsigned IPA
+    name: iOS 16+ main app build and unsigned IPA
     runs-on: macos-26-intel
     steps:
       - name: Checkout pinned source
@@ -139,21 +139,21 @@ jobs:
         run: python3 ios/prepare-webrtc.py
         working-directory: vendor/EZcall
 
-      - name: Prepare Matin Phone iOS target
+      - name: Prepare Matin Phone iOS sideload target
         run: |
           python3 scripts/prepare_ios_legacy.py --root vendor/EZcall/ios
           python3 scripts/prepare_ios_legacy.py --root vendor/EZcall/ios
 
-      - name: Build iOS main app for iOS 15+ simulator
+      - name: Build iOS main app for iOS 16+ simulator
         working-directory: vendor/EZcall
         run: |
           xcodebuild -project ios/ezcall.xcodeproj \
             -scheme ezcall \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS15 \
+            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS16 \
             EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Run Swift protocol fixture checks
@@ -180,7 +180,7 @@ jobs:
             -configuration Release \
             -derivedDataPath /tmp/MatinPhoneDeviceDerivedData \
             EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO build
           APP_PATH=/tmp/MatinPhoneDeviceDerivedData/Build/Products/Release-iphoneos/ezcall.app

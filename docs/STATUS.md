@@ -2,13 +2,12 @@
 
 ## Source integration
 - [x] Matin Phone repository initialized.
-- [x] EZcall source pinned to current release `android-0.1.81-0.1.58` (commit `ec57261d825beb30eb2aeb9e9cf207056506c8f6`).
-- [x] Android Sender and Receiver debug APKs built; Android unit tests passed on the earlier successful run.
-- [x] Cross-platform CI now reports static offline-readiness findings and tests its scanner.
-- [x] iOS simulator build and Swift protocol fixtures passed at the iOS 16 baseline.
-- [x] iOS 15 compatibility issue isolated to optional WidgetKit extension targets; main-app-only build is being prepared.
-- [x] Added a reduced iOS main-app preparation script: remove optional extension embedding, use local app-container storage, and provide a minimal free-sideload entitlement file.
-- [ ] Verify iOS 15 main-app simulator build and unsigned device IPA.
+- [x] EZcall source pinned to upstream release `android-0.1.81-0.1.58` (commit `ec57261d825beb30eb2aeb9e9cf207056506c8f6`).
+- [x] Android Sender and Receiver debug APKs built; Android unit tests passed on an earlier successful run.
+- [x] Cross-platform CI reports static offline-readiness findings and tests its scanner.
+- [x] iOS simulator build and Swift protocol fixtures passed at the iOS 16 baseline in an earlier run.
+- [x] Reduced iOS sideload preparation removes optional app-extension embedding, uses a minimal entitlement file, and falls back to app-local storage.
+- [ ] Verify the current iOS 16+ main-app simulator build and unsigned device IPA.
 - [ ] Verify Android 8/9 Receiver compatibility probe.
 - [ ] Rebrand Android package IDs and app labels to Matin Phone.
 - [ ] Disable upstream internet relay, remote signaling, telemetry upload, and automatic update checks.
@@ -18,13 +17,15 @@
 - [ ] Produce stable signed Android release APKs (requires a protected signing key).
 - [ ] Verify unsigned iOS IPA installation via a free Apple-ID sideload tool.
 - [x] Documented Android 9 call-audio API restrictions.
-- [x] Documented old iPhone OS, architecture, App Store and toolchain limitations.
+- [x] Documented legacy iPhone OS, architecture, App Store and toolchain limitations.
 
 ## Current interpretation
 
-The latest successful Android build is an **upstream debug build**, not a branded Matin Phone package. The iOS simulator build and Swift fixtures passed, but the first iOS 15 probe failed in optional extension targets. The new CI path excludes those extensions and tests the main app at iOS 15.
+The latest Android APKs are **upstream debug builds**, not yet branded Matin Phone packages. The iOS main-app target is being built at iOS 16+ without embedded Widget/AutoFill extensions and with a minimal entitlement file. The CI device build is intended to package an **unsigned** IPA; it is not directly installable until the user re-signs it with AltStore/Sideloadly or a developer certificate. No physical iPhone has been tested yet.
 
-The iOS IPA job will produce an **unsigned** device app bundle. It is not directly installable until the user signs it with AltStore/Sideloadly or a developer certificate. No physical iPhone has been tested yet.
+## Legacy iPhone status
+
+The iOS 15 probe failed in core and optional source files that use iOS 16 APIs, including ContinuousClock/Duration, OSAllocatedUnfairLock, PhotosPicker/DataScanner, AppIntents and LocalizedStringResource. iOS 15 is therefore **not supported yet**; a compatibility layer and separate reduced UI/audio path would be needed. iPhone 6s/7/SE (1st generation), iPhone 6 and iPhone 5 are not currently covered by the iOS build.
 
 ## Offline/security status
 

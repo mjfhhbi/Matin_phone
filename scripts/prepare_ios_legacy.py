@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the upstream iOS main app for a free, reduced Matin Phone build."""
+"""Prepare the reduced Matin Phone iOS main app for free sideloading (iOS 16+)."""
 from __future__ import annotations
 
 import argparse
@@ -71,30 +71,13 @@ def prepare(root: Path) -> None:
         new_target,
         "remove optional iOS app extensions from main target",
     )
-
-    project = replace_block(
-        project,
-        "        AA0000000000000000000052 /* Debug */ = {",
-        "        AA0000000000000000000053 /* Release */ = {",
-        "                IPHONEOS_DEPLOYMENT_TARGET = 16.0;",
-        "                IPHONEOS_DEPLOYMENT_TARGET = 15.0;",
-        "set iOS main-app minimum to 15 in Debug",
-    )
     project = replace_block(
         project,
         "        AA0000000000000000000052 /* Debug */ = {",
         "        AA0000000000000000000053 /* Release */ = {",
         "                EZCALL_CALLING_APP_ENTITLEMENTS = Ezcall.entitlements;",
         "                EZCALL_CALLING_APP_ENTITLEMENTS = MatinPhoneFree.entitlements;",
-        "use unrestricted-free-sideload entitlements in Debug",
-    )
-    project = replace_block(
-        project,
-        "        AA0000000000000000000053 /* Release */ = {",
-        "        AA0000000000000000000086 /* Debug */ = {",
-        "                IPHONEOS_DEPLOYMENT_TARGET = 16.0;",
-        "                IPHONEOS_DEPLOYMENT_TARGET = 15.0;",
-        "set iOS main-app minimum to 15 in Release",
+        "use free-sideload entitlements in Debug",
     )
     project = replace_block(
         project,
@@ -102,7 +85,7 @@ def prepare(root: Path) -> None:
         "        AA0000000000000000000086 /* Debug */ = {",
         "                EZCALL_CALLING_APP_ENTITLEMENTS = EzcallDefaultCalling.entitlements;",
         "                EZCALL_CALLING_APP_ENTITLEMENTS = MatinPhoneFree.entitlements;",
-        "use unrestricted-free-sideload entitlements in Release",
+        "use free-sideload entitlements in Release",
     )
     project_path.write_text(project, encoding="utf-8")
 
@@ -168,7 +151,7 @@ def main() -> int:
                         help="Path to vendor/EZcall/ios")
     args = parser.parse_args()
     prepare(args.root)
-    print("Prepared Matin Phone iOS main app: iOS 15 target, no embedded extensions, free entitlements, local passcode storage.")
+    print("Prepared Matin Phone iOS 16+ main app: no embedded extensions, free entitlements, local passcode storage.")
     return 0
 
 
