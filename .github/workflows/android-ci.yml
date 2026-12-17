@@ -7,6 +7,8 @@ on:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
+      - "protocol/**"
+      - "docs/OFFLINE_FIRST_COMPATIBILITY_CONTRACT.md"
       - ".github/workflows/android-ci.yml"
   pull_request:
     paths:
@@ -37,6 +39,9 @@ jobs:
 
       - name: Test offline audit rules
         run: python3 scripts/test_offline_audit.py
+
+      - name: Test capability contract
+        run: python3 scripts/test_capability_contract.py
 
       - name: Generate offline source report
         run: python3 scripts/audit_offline.py --root vendor/EZcall --output offline-audit.json
