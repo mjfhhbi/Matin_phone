@@ -7,18 +7,16 @@ on:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
-      - "docs/**"
-      - "README.md"
       - ".github/workflows/android-ci.yml"
   pull_request:
     paths:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
-      - "docs/**"
-      - "README.md"
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
+  release:
+    types: [published]
 
 concurrency:
   group: matin-phone-ci-${{ github.ref }}
@@ -28,6 +26,42 @@ permissions:
   contents: read
 
 jobs:
+  offline-audit:
+    name: Offline source audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Test offline audit rules
+        run: python3 scripts/test_offline_audit.py
+
+      - name: Generate offline source report
+        run: python3 scripts/audit_offline.py --root vendor/EZcall --output offline-audit.json
+
+      - name: Upload offline source report
+        uses: actions/upload-artifact@v4
+        with:
+          name: matin-phone-offline-audit
+          path: offline-audit.json
+          if-no-files-found: error
+          retention-days: 14
+
+  offline-release-gate:
+    name: Block releases until strict offline
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Require strict-offline source
+        run: python3 scripts/audit_offline.py --root vendor/EZcall --strict
+
   android:
     name: Android Sender and Receiver
     runs-on: ubuntu-latest
@@ -50,7 +84,7 @@ jobs:
           export ANDROID_HOME=/usr/local/lib/android/sdk
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
-          printf "y\n%.0s" {1..100} | "$SDKMANAGER" --licenses >/dev/null
+          printf "y\\n%.0s" {1..100} | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -70,8 +104,8 @@ jobs:
           retention-days: 7
 
   ios:
-    name: iOS Receiver simulator build and protocol checks
-    runs-on: macos-26
+    name: iOS Receiver simulator build and compatibility probe
+    runs-on: macos-26-intel
     steps:
       - name: Checkout pinned source
         uses: actions/checkout@v4
@@ -87,27 +121,40 @@ jobs:
         run: python3 ios/prepare-webrtc.py
         working-directory: vendor/EZcall
 
+      - name: Probe iOS 15 deployment target (non-blocking)
+        continue-on-error: true
+        working-directory: vendor/EZcall
+        run: |
+          xcodebuild -project ios/ezcall.xcodeproj \\
+            -scheme ezcall \\
+            -sdk iphonesimulator \\
+            -destination 'generic/platform=iOS Simulator' \\
+            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS15 \\
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \\
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \\
+            CODE_SIGNING_ALLOWED=NO build
+
       - name: Build iOS app for simulator without signing
         working-directory: vendor/EZcall
         run: |
-          xcodebuild -project ios/ezcall.xcodeproj \
-            -scheme ezcall \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath /tmp/MatinPhoneDerivedData \
-            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+          xcodebuild -project ios/ezcall.xcodeproj \\
+            -scheme ezcall \\
+            -sdk iphonesimulator \\
+            -destination 'generic/platform=iOS Simulator' \\
+            -derivedDataPath /tmp/MatinPhoneDerivedData \\
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \\
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Run Swift protocol fixture checks
         working-directory: vendor/EZcall
         run: |
-          xcrun --sdk macosx swiftc \
-            ios/ezcall/RelayWire.swift \
-            ios/ezcall/LocalData.swift \
-            ios/ezcall/DialLink.swift \
-            ios/ezcall/SmsWorkflow.swift \
-            ios/ezcall/RelayPasscode.swift \
-            ios/Checks/WireCheck.swift \
+          xcrun --sdk macosx swiftc \\
+            ios/ezcall/RelayWire.swift \\
+            ios/ezcall/LocalData.swift \\
+            ios/ezcall/DialLink.swift \\
+            ios/ezcall/SmsWorkflow.swift \\
+            ios/ezcall/RelayPasscode.swift \\
+            ios/Checks/WireCheck.swift \\
             -o /tmp/matin-phone-wire-check
           /tmp/matin-phone-wire-check tests/protocol-v1.json tests/protocol-scenario.json
           swift ios/Checks/CallRoutingCheck.swift

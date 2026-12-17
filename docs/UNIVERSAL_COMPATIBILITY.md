@@ -2,43 +2,54 @@
 
 ## Core rule
 
-"All phones" is not technically achievable for every feature. Matin Phone will target the broadest practical range, but it must negotiate capabilities and report limitations honestly. Compatibility is determined by OS APIs, Bluetooth hardware/roles, telephony permissions, vendor firmware, and background policies—not just the phone's marketing model.
+"All phones" is not technically achievable for every feature. Matin Phone will target the broadest practical range, negotiate capabilities at pairing, and show limitations honestly. Compatibility depends on OS APIs, Bluetooth roles, hardware, vendor firmware, and background policies—not only the model name.
 
 ## Current upstream build floors
 
 | Role | Current source minimum | Practical implication |
 | --- | --- | --- |
-| Android Sender (SIM phone) | Android 8 / API 26 | Can be considered for older Android phones with BLE peripheral advertising and cellular telephony. |
-| Android Receiver (second Android) | Android 10 / API 29 | The current Receiver APK cannot be installed on Android 8 or 9. |
-| iPhone Receiver | iOS 16 | Older iPhones that cannot update to iOS 16 cannot install the current iOS app. |
+| Android Sender (SIM phone) | Android 8 / API 26 | Candidate for older Android phones that support BLE peripheral advertising and required telephony APIs. |
+| Android Receiver (second Android) | Android 10 / API 29 | Current Receiver APK does not install on Android 8 or 9. |
+| iPhone Receiver | iOS 16 | Current iOS app does not install on older iPhones capped below iOS 16. |
 
-The Android Sender and Receiver have different minimum SDKs. Do not describe Android 8+ as support for both Android roles.
+The two Android roles have different minimum SDKs. Android 8+ is only the current Sender baseline, not a claim that both Android apps support Android 8.
 
-## Older iPhone reality
+## Older iPhone tiers
 
-- iPhone 5 tops out at iOS 10.3.4; iPhone 6 tops out at iOS 12.5.8. Neither reaches the iOS 16 app minimum.
-- Lowering the deployment target alone does not make modern Swift frameworks, SDK APIs, Bluetooth background behavior, or telephony privileges available on those devices.
-- Public iOS APIs do not let a third-party app freely read the native SMS database, silently send arbitrary carrier SMS, or take over the built-in cellular call UI/audio.
-- A lightweight web page/PWA is not an equivalent replacement: it cannot acquire the missing telephony privileges and cannot provide a persistent BLE background service.
-- Therefore, iPhone 5/6 cannot be promised as full-featured Receivers. A separate legacy client would be a limited companion only, and should be built only if a specific useful subset can be tested on-device.
+- **iOS 15 probe:** the best practical next target. It may extend support to iPhone 6s, iPhone 7, and first-generation iPhone SE. CI now probes the existing iOS app at deployment target 15.0 without blocking the current iOS 16 build.
+- **iPhone 6 / iOS 12.5.8:** not compatible with the current app. A reduced sideload-only client is a separate experiment; Apple's current App Store minimum is iOS 13.
+- **iPhone 5 / iOS 10.3.4:** 32-bit. Xcode 14 removed 32-bit iOS binary builds, and iOS 10 was the last iOS release that ran 32-bit apps. A legacy toolchain and non-App-Store distribution would be required; this is not a reliable general-public target.
+- Lowering the deployment target alone does not backport modern APIs, cryptography, Bluetooth background behavior, or system privileges.
+
+See [Legacy iPhone compatibility](LEGACY_IOS_COMPATIBILITY.md) for the detailed plan and Apple references.
+
+## iOS API boundaries
+
+The iPhone app is a remote UI for the Android Sender, not a replacement for the iPhone's own SIM:
+- It can display SMS content forwarded from Android and send a command for Android to send a carrier SMS.
+- It cannot freely read the iPhone's private SMS database or silently send arbitrary SMS using public iOS APIs.
+- It cannot take over native cellular call audio or the built-in Phone app. CallKit is for VoIP call integration, not a general bridge into another phone's cellular call.
+- With strict offline operation, remote PushKit/APNs wake-up is unavailable. BLE background delivery is subject to iOS scheduling; force-quit behavior must be tested and cannot be promised as always-on.
 
 ## Broadest feasible support plan
 
-1. **Android SIM Sender:** retain an API-26 baseline where the hardware supports BLE peripheral advertising and the required telephony APIs. Add a runtime capability check and a vendor-specific battery/background setup guide.
-2. **Android Receiver:** investigate lowering the API-29 floor only after auditing every API/dependency and adding Android 8/9/10 device builds. Do not lower minSdk by editing one number.
-3. **iOS Receiver:** keep iOS 16 as the first supported app baseline for the current Swift code. A separate legacy branch for iOS 10–15 is a distinct engineering project, with reduced features and real hardware tests.
-4. **Feature negotiation:** exchange a versioned capability document at pairing. Hide unsupported controls rather than displaying broken buttons.
-5. **Test matrix:** cover Android 8/9/10/11/12/13/14/15/16 across multiple OEMs, and iOS 16/17/18/26 where devices are available. Test Bluetooth central/peripheral roles, locked/background operation, permissions, telephony, SMS, and local Wi-Fi independently.
+1. **Android SIM Sender:** retain API 26 as the current baseline; add runtime checks for BLE peripheral advertising, telephony permissions, and OEM battery/background restrictions.
+2. **Android Receiver:** investigate lowering API 29 only after auditing every API and dependency and running lint plus Android 8/9 device tests. Do not edit one minSdk number and call it supported.
+3. **iOS Receiver:** retain iOS 16 as the release baseline until the iOS 15 probe passes. Backport unavailable APIs, then test on a physical iOS 15 device before changing the advertised minimum.
+4. **Legacy iOS 12/10:** keep separate from the modern app. Only pursue a reduced BLE companion if signing, toolchain, cryptography, and physical-device tests are practical.
+5. **Feature negotiation:** exchange a versioned capability document at pairing and hide unsupported controls.
+6. **Test matrix:** Android 8/9/10/11/12/13/14/15/16 across OEMs; iOS 15/16/17/18/26. Test central/peripheral BLE roles, locked/background operation, permissions, SMS, call control, and local Wi-Fi independently.
 
 ## Call audio capability
 
-- Upstream states relayed SIM call audio requires Android 13+ and compatible hardware, with additional setup.
-- Android 8–12L can still be considered for supported call notifications/controls and SMS, but do not promise two-way call audio.
-- Android 9 (including the Galaxy A8 target) is below the documented call-audio floor. A software-only path has not been verified. Rooting or bootloader changes are not part of the baseline.
-- iPhone Receiver audio support depends on the Android Sender's verified route and iOS audio session behavior. Test uplink and downlink separately.
+- Upstream documents relayed SIM call audio for Android 13+ and compatible hardware, with additional setup.
+- Android 8–12L may support SMS and call notifications/controls, but two-way call audio is not promised.
+- Android 9 (including the Galaxy A8 target) is below the documented audio floor. A software-only wireless route is not verified. Rooting, bootloader changes, and cables are not part of the baseline.
+- Call audio must be tested separately in both directions. A successful notification/control test does not prove audio works.
 
-## Distribution and "free for everyone"
+## Free distribution
 
-- Android APKs can be published free from GitHub Releases without a Play Store account.
-- iOS source can be open and the app can be free, but public App Store distribution and ordinary device signing are governed by Apple's developer program and provisioning rules. A free App Store install for everyone cannot be guaranteed merely by keeping the source open.
-- Do not introduce subscriptions, message quotas, paid relay infrastructure, or required cloud accounts into the core offline feature set.
+- Android APKs can be distributed free from GitHub Releases; users do not need a Play Store account.
+- The app itself can be free on iOS, but public App Store distribution requires the publisher to maintain Apple Developer Program membership and satisfy Apple's signing, SDK, and OS requirements.
+- If no paid Apple developer membership is available, per-user sideloading is possible only with additional signing/install steps and is not an equivalent one-tap public release.
+- No subscriptions, message quotas, paid relay infrastructure, or mandatory cloud accounts will be added to core offline features.
