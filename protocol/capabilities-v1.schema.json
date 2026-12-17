@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://matinphone.app/protocol/capabilities-v1.schema.json",
+  "title": "Matin Phone peer capability advertisement",
+  "description": "Privacy-minimal, versioned capability document exchanged after authenticated local pairing. Contains no phone number, contact, message, account, or hardware serial.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "role",
+    "platform",
+    "transports",
+    "features",
+    "limits"
+  ],
+  "properties": {
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "major",
+        "minor"
+      ],
+      "properties": {
+        "major": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minor": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "role": {
+      "enum": [
+        "sim_sender",
+        "remote_client"
+      ]
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "api"
+      ],
+      "properties": {
+        "family": {
+          "enum": [
+            "android",
+            "ios"
+          ]
+        },
+        "api": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "modelClass": {
+          "enum": [
+            "phone",
+            "tablet",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "transports": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "ble_gatt",
+          "ble_l2cap",
+          "local_wifi"
+        ]
+      },
+      "minItems": 1
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sms_receive",
+        "sms_send",
+        "call_notifications",
+        "call_answer",
+        "call_reject",
+        "call_dial",
+        "call_audio_tx",
+        "call_audio_rx",
+        "contacts_sync",
+        "background_reconnect"
+      ],
+      "properties": {
+        "sms_receive": {
+          "type": "boolean"
+        },
+        "sms_send": {
+          "type": "boolean"
+        },
+        "call_notifications": {
+          "type": "boolean"
+        },
+        "call_answer": {
+          "type": "boolean"
+        },
+        "call_reject": {
+          "type": "boolean"
+        },
+        "call_dial": {
+          "type": "boolean"
+        },
+        "call_audio_tx": {
+          "type": "boolean"
+        },
+        "call_audio_rx": {
+          "type": "boolean"
+        },
+        "contacts_sync": {
+          "type": "boolean"
+        },
+        "background_reconnect": {
+          "type": "boolean"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxControlFrameBytes",
+        "maxConcurrentTransfers"
+      ],
+      "properties": {
+        "maxControlFrameBytes": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 65535
+        },
+        "maxConcurrentTransfers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cipherSuites": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "AES-256-GCM"
+            ]
+          }
+        },
+        "authenticatedPairing": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

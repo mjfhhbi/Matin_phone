@@ -7,12 +7,20 @@ on:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
+      - "protocol/**"
+      - "docs/OFFLINE_FIRST_COMPATIBILITY_CONTRACT.md"
+      - "docs/UNIVERSAL_COMPATIBILITY.md"
+      - "docs/LEGACY_IOS_COMPATIBILITY.md"
       - ".github/workflows/android-ci.yml"
   pull_request:
     paths:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
+      - "protocol/**"
+      - "docs/OFFLINE_FIRST_COMPATIBILITY_CONTRACT.md"
+      - "docs/UNIVERSAL_COMPATIBILITY.md"
+      - "docs/LEGACY_IOS_COMPATIBILITY.md"
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
   release:
@@ -37,6 +45,9 @@ jobs:
 
       - name: Test offline audit rules
         run: python3 scripts/test_offline_audit.py
+
+      - name: Test capability contract
+        run: python3 scripts/test_capability_contract.py
 
       - name: Generate offline source report
         run: python3 scripts/audit_offline.py --root vendor/EZcall --output offline-audit.json
@@ -153,6 +164,19 @@ jobs:
             -derivedDataPath /tmp/MatinPhoneDerivedData-iOS16 \
             EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Probe iOS 15 compatibility (non-blocking)
+        continue-on-error: true
+        working-directory: vendor/EZcall
+        run: |
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS15 \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Run Swift protocol fixture checks

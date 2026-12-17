@@ -6,7 +6,7 @@ The practical iOS target for the current upstream Receiver is **iOS 16 or later*
 
 ## Why iOS 15 is not ready
 
-The first iOS 15 deployment-target probe failed after extension targets were excluded. The remaining errors are in application source, not only in widgets:
+CI now includes a non-blocking iOS 15 deployment-target probe. Its result must be reviewed separately; even a successful deployment-target build would not prove runtime compatibility. The known source-level blockers include:
 
 - `ContinuousClock`, `Duration` and `OSAllocatedUnfairLock` are used by call-audio and controller timing code.
 - `PhotosPicker`, `PhotosPickerItem` and VisionKit `DataScannerViewController` require newer OS APIs.
