@@ -1,0 +1,31 @@
+name: Independent protocol core
+
+on:
+  push:
+    branches: ["rewrite/independent-native-core"]
+    paths: ["android-core/**", "ios-core/**", ".github/workflows/independent-core.yml"]
+  pull_request:
+    paths: ["android-core/**", "ios-core/**", ".github/workflows/independent-core.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  android-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10"
+      - run: gradle -p android-core test
+
+  ios-core:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path ios-core
