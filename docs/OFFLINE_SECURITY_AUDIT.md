@@ -6,6 +6,12 @@
 
 The latest verified CI run [50154947199](https://github.com/mjfhhbi/Matin_phone/actions/runs/50154947199) completed the static scanner and scanner unit tests successfully, but the generated report contains **57 known remote-path matches**. A successful scanner job means the report was generated—not that the source passed strict-offline validation.
 
+## Repository implementation constraint
+
+The pinned `vendor/EZcall` directory is a Git submodule, not source files owned by this repository. Changes to `Matin_phone` documentation, CI, or the submodule pointer do not modify the upstream Android/iOS implementation. A maintained Matin Phone fork of EZcall is required before source-level offline changes can be committed and built. The submodule URL and pinned commit must then be switched to that fork, with the upstream license and notices preserved.
+
+Until that fork exists and the remote paths are disabled in its actual source, this repository must not publish or describe any APK/IPA as the strict-offline Matin Phone release.
+
 ## Findings
 
 The scan detected known remote paths in:
