@@ -7,12 +7,16 @@ on:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
+      - "docs/**"
+      - "README.md"
       - ".github/workflows/android-ci.yml"
   pull_request:
     paths:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
+      - "docs/**"
+      - "README.md"
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
@@ -34,15 +38,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Build Sender and Receiver and run unit tests
         working-directory: vendor/EZcall/android
-        run: ./gradlew :app:assembleDebug :receiver:assembleDebug :app:testDebugUnitTest :receiver:testDebugUnitTest
+        run: ./gradlew --no-daemon :app:assembleDebug :receiver:assembleDebug :app:testDebugUnitTest :receiver:testDebugUnitTest
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
