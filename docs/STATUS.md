@@ -2,11 +2,12 @@
 
 ## Source integration
 - [x] Matin Phone repository initialized.
-- [x] EZcall source pinned as a Git submodule to release `android-0.1.79-0.1.56`.
-- [x] Release metadata and SHA-256 values recorded in [UPSTREAM.md](../UPSTREAM.md).
+- [x] EZcall source pinned to current release `android-0.1.81-0.1.58` (commit `ec57261d825beb30eb2aeb9e9cf207056506c8f6`).
+- [x] Release metadata and official APK SHA-256 values recorded in [UPSTREAM.md](../UPSTREAM.md).
 - [x] Target-device constraints documented.
-- [x] Android Sender and Receiver debug APKs built in GitHub Actions; Android unit tests passed in run [50143857928](https://github.com/mjfhhbi/Matin_phone/actions/runs/50143857928).
-- [ ] iOS simulator build and protocol checks (job remains queued at last poll).
+- [x] Previous pinned release (0.1.79/0.1.56) Android Sender and Receiver debug APKs built in GitHub Actions; Android unit tests passed in run [50143857928](https://github.com/mjfhhbi/Matin_phone/actions/runs/50143857928).
+- [ ] Build and test updated 0.1.81/0.1.58 source in GitHub Actions (new run queued).
+- [ ] iOS simulator build and protocol checks.
 - [ ] Rebrand package/application identifiers for Matin Phone.
 - [ ] Remove or hard-disable internet relay, remote signaling, telemetry upload, and APNs/PushKit wake-up in offline variant.
 - [ ] Implement Matin Phone-specific settings and UI.
@@ -35,4 +36,4 @@
 
 ## Important interpretation
 
-The successful Android CI job built the **upstream** Sender and Receiver debug APKs from the pinned submodule. It does not mean a customized Matin Phone app exists, that strict offline behavior is implemented, or that the APKs have been tested on real phones. The iOS simulator job is separate from a signed installable IPA. A green CI build is not proof of runtime compatibility.
+The successful Android CI job built the **upstream** Sender and Receiver debug APKs from the older pinned 0.1.79/0.1.56 submodule. It does not mean a customized Matin Phone app exists, that strict offline behavior is implemented, or that the APKs have been tested on real phones. The new source pin (0.1.81/0.1.58) is awaiting its own CI build. The iOS simulator job is separate from a signed installable IPA. A green CI build is not proof of runtime compatibility.
