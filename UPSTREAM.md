@@ -14,11 +14,11 @@ Matin Phone uses the MIT-licensed open-source project [ehsatn/EZcall](https://gi
 
 | Asset | SHA-256 |
 | --- | --- |
-| `ezcall-sender-0.1.79-release.apk` | `6af079f577cf60670b82f36b6044030562e6f74058db9889261f6347f69081f7` |
-| `ezcall-sender-0.1.79-release-arm64.apk` | `dcbd190624cfce4bae65ce33fd49ab9f8393ff3c50b05804b32b34b84f034525` |
-| `ezcall-receiver-0.1.56-release.apk` | `a2e8abfef1d78faafbd2b21cb568199b35ea7977928122077e17fd536ab7d49e` |
-| `ezcall-receiver-0.1.56-release-arm64.apk` | `b9b877ae2694a0afb939e7fabf1825b92cf00f097b59a3c6b6263d021069b2f4` |
-| `SHA256SUMS.txt` | `2c876fd11c73113d6eae73635b6ca4c2e8ba9a48f8b67c984fac4610cb14e04d` |
+| [`ezcall-sender-0.1.79-release.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-sender-0.1.79-release.apk) | `6af079f577cf60670b82f36b6044030562e6f74058db9889261f6347f69081f7` |
+| [`ezcall-sender-0.1.79-release-arm64.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-sender-0.1.79-release-arm64.apk) | `dcbd190624cfce4bae65ce33fd49ab9f8393ff3c50b05804b32b34b84f034525` |
+| [`ezcall-receiver-0.1.56-release.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-receiver-0.1.56-release.apk) | `a2e8abfef1d78faafbd2b21cb568199b35ea7977928122077e17fd536ab7d49e` |
+| [`ezcall-receiver-0.1.56-release-arm64.apk`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/ezcall-receiver-0.1.56-release-arm64.apk) | `b9b877ae2694a0afb939e7fabf1825b92cf00f097b59a3c6b6263d021069b2f4` |
+| [`SHA256SUMS.txt`](https://github.com/ehsatn/EZcall/releases/download/android-0.1.79-0.1.56/SHA256SUMS.txt) | `2c876fd11c73113d6eae73635b6ca4c2e8ba9a48f8b67c984fac4610cb14e04d` |
 
 Do not redistribute upstream APKs as Matin Phone builds. The release assets retain the upstream app identity and signing certificate.
 
