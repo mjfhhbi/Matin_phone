@@ -11,7 +11,7 @@ Do not copy the EZcall runtime into the product or make a Git submodule a runtim
 - First Android SIM device: Samsung Galaxy A8 2018, SM-A530F/DS, Android 9.
 - First receiver: iPhone 17, iOS 26.
 - Android 8+ sender compatibility is a design goal, subject to API and OEM limits.
-- iOS 16+ is the initial client baseline. Older iPhones require a separate compatibility investigation and are not promised by the current target.
+- iOS 15 is the planned minimum client baseline so iPhone 7 can be evaluated as a receiver. This is a compatibility target, not a verified build or support claim; physical-device testing is required.
 
 ## Feature inventory and implementation order
 
