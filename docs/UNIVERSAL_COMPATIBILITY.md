@@ -16,7 +16,7 @@ Android 8+ is only the Sender baseline; it does not mean the Receiver supports A
 
 ## Older iPhone tiers
 
-- **iOS 15 / iPhone 6s, iPhone 7, first-generation iPhone SE:** not yet validated. The current CI workflow does not run an iOS 15 probe. A separate backport and physical-device test are required.
+- **iOS 15 / iPhone 6s, iPhone 7, first-generation iPhone SE:** not yet validated. CI now runs a non-blocking iOS 15 deployment-target probe; passing that probe alone does not establish runtime compatibility. A source-level backport and physical-device test are still required.
 - **iPhone 6 / iOS 12.5.8:** not supported by the current iOS 16 app. A reduced legacy client would be a separate project.
 - **iPhone 5 / iOS 10.3.4:** 32-bit legacy platform requiring a legacy toolchain and non-App-Store distribution. Not a reliable public target for the current app.
 - Lowering the deployment target alone does not backport APIs, cryptography, Bluetooth background behavior or system privileges.
