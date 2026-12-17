@@ -56,3 +56,7 @@ The iOS 15 probe failed in core and optional source files that use iOS 16 APIs, 
 - iOS simulator/device build and Swift fixture checks: success; unsigned IPA artifact generated and inspected.
 - Offline audit: job succeeded but reported 57 known remote-path matches; strict-offline release gate was skipped because this was not a release event.
 - Artifacts are temporary GitHub Actions artifacts, not public release assets. No branded offline Android release or signed iOS install package exists yet.
+
+## CI hardening in progress
+- Commit `348c40940b98f77e26204ce06d6a4f3ae562bba9` removes a duplicate iOS preparation invocation and adds hard checks for the IPA bundle ID, display name, iOS minimum version, and ZIP integrity.
+- Validation run: [50154947199](https://github.com/mjfhhbi/Matin_phone/actions/runs/50154947199). At the last check, offline audit had passed; Android 8/9 Receiver probe and iOS rebuild were still running.
