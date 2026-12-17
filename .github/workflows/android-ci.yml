@@ -160,6 +160,19 @@ jobs:
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             CODE_SIGNING_ALLOWED=NO build
 
+      - name: Probe iOS 15 compatibility (non-blocking)
+        continue-on-error: true
+        working-directory: vendor/EZcall
+        run: |
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS15 \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CODE_SIGNING_ALLOWED=NO build
+
       - name: Run Swift protocol fixture checks
         working-directory: vendor/EZcall
         run: |
