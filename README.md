@@ -18,7 +18,8 @@
 ## مبنای فنی فعلی
 
 - Upstream: https://github.com/ehsatn/EZcall
-- نسخهٔ پین‌شده در حال حاضر: `android-0.1.79-0.1.56`
+- نسخهٔ پین‌شده: `android-0.1.81-0.1.58`
+- Commit: `ec57261d825beb30eb2aeb9e9cf207056506c8f6`
 - مسیر محلی: `vendor/EZcall`
 - مجوز upstream: MIT؛ اعلان‌های مجوز و وابستگی‌ها باید در نسخهٔ مشتق‌شده حفظ شوند.
 
