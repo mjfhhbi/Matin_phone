@@ -9,12 +9,18 @@ on:
       - "scripts/**"
       - "protocol/**"
       - "docs/OFFLINE_FIRST_COMPATIBILITY_CONTRACT.md"
+      - "docs/UNIVERSAL_COMPATIBILITY.md"
+      - "docs/LEGACY_IOS_COMPATIBILITY.md"
       - ".github/workflows/android-ci.yml"
   pull_request:
     paths:
       - ".gitmodules"
       - "vendor/EZcall"
       - "scripts/**"
+      - "protocol/**"
+      - "docs/OFFLINE_FIRST_COMPATIBILITY_CONTRACT.md"
+      - "docs/UNIVERSAL_COMPATIBILITY.md"
+      - "docs/LEGACY_IOS_COMPATIBILITY.md"
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
   release:
