@@ -51,3 +51,12 @@ The peer capability exchange makes Matin Phone feature-aware instead of assuming
 ## Free distribution
 
 Android builds can be published as free GitHub Release APKs. iOS app source and unsigned build can be free, but public App Store distribution and effortless installation are governed by Apple's signing/developer requirements. Free sideloading is possible with per-device user action and is not equivalent to a public App Store install.
+
+
+## Primary platform references
+
+- Android documents LE L2CAP CoC creation APIs as added in API 29. This makes CoC an optional high-throughput channel, not a valid universal baseline. The protocol must keep control and SMS transport on BLE GATT when CoC is unavailable: https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createL2capChannel(int)
+- Apple documents Core Bluetooth central/peripheral background modes, but also states that background execution is constrained and apps may be terminated. State restoration can help resume work; it does not create an always-running guarantee: https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html
+- Apple's free Personal Team provisioning expires after 7 days and limits registered App IDs/devices; public distribution requires paid Apple Developer Program membership: https://developer.apple.com/help/account/basics/about-your-developer-account/ and https://developer.apple.com/help/account/membership/program-enrollment/
+
+These platform rules are release constraints, not bugs that an app can bypass through ordinary public APIs.
