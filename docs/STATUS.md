@@ -6,6 +6,8 @@
 - [x] Release metadata and SHA-256 values recorded in [UPSTREAM.md](../UPSTREAM.md).
 - [x] Target-device constraints documented.
 - [ ] Build upstream Android Sender from this checkout.
+- [x] Document legacy iPhone 5/6 OS and API limitations.
+- [x] Define measurable reconnect, message-latency and stability acceptance targets.
 - [ ] Rebrand package/application identifiers for Matin Phone.
 - [ ] Remove or hard-disable internet relay and remote wake-up paths.
 - [ ] Implement Matin Phone-specific settings and UI.
@@ -21,4 +23,4 @@
 - [ ] Test after Bluetooth off/on, app swipe-away, reboot, and force-stop.
 - [ ] Evaluate call audio separately; Android 9 is below the documented Android 13+ requirement.
 
-No APK/IPA has been built or tested on the physical target phones by this repository workflow yet. A green source integration is not proof of runtime compatibility.
+The first GitHub Actions run failed before Gradle because the Android SDK setup action requested the removed SDK package named `tools`; the workflow is being corrected. No APK/IPA has been built or tested on the physical target phones by this repository workflow yet. A green source integration is not proof of runtime compatibility.
