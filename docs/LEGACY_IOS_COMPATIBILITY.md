@@ -2,7 +2,7 @@
 
 ## Why the current iOS app cannot cover every old iPhone
 
-The current EZcall-based Receiver requires iOS 16. A device that cannot install iOS 16 needs a separately engineered legacy target; changing one deployment-target number is not enough.
+The upstream Receiver required iOS 16 and the first iOS 15 probe failed in the optional WidgetKit extension, which uses iOS 16-only APIs. The main app target is now being separated from those extensions and rebuilt independently at iOS 15.
 
 ### iPhone 5
 
@@ -20,9 +20,9 @@ The current EZcall-based Receiver requires iOS 16. A device that cannot install 
 
 ### Best practical older-iPhone target
 
-The next useful compatibility target is iOS 15. It covers devices such as iPhone 6s, iPhone 7, and first-generation iPhone SE, and it remains above Apple's current App Store minimum. CI now includes a non-blocking iOS 15 deployment-target probe. If the probe fails, the compiler output will identify which iOS 16-only APIs need backporting or removal.
+iOS 15 is the best practical next target. It covers devices such as iPhone 6s, iPhone 7, and first-generation iPhone SE, and it remains above Apple's current App Store minimum. The first iOS 15 probe failed only in the WidgetKit extension. CI now removes optional widget/AutoFill extension dependencies from the main app target, lowers the main app deployment target to iOS 15, and uses a minimal entitlement file. This still requires a successful build and physical-device test before iOS 15 can be advertised as supported.
 
-## What a legacy Receiver could do
+## What a reduced Receiver can do
 
 A separate, reduced client can potentially use BLE as a local remote-control link to the Android Sender:
 
@@ -40,9 +40,9 @@ It does **not** gain access to the iPhone's private SMS database or native carri
 - Removing internet PushKit/APNs means background call alerts depend on iOS Bluetooth background delivery and are not guaranteed after the user force-quits the app.
 - Legacy protocol cryptography and state restoration must be tested on each supported iOS generation. A modern app binary cannot simply be copied onto iOS 10/12.
 
-## Distribution
+## Free iOS installation path
 
-Android can be distributed as free APKs from GitHub Releases. iOS can also be free to users, but public App Store distribution requires the publisher to maintain Apple Developer Program membership and meet Apple's current SDK and OS requirements. Free source code does not remove Apple's signing/distribution requirements.
+The CI pipeline is being prepared to package an unsigned device IPA. The IPA will need to be re-signed on the user's computer with a personal Apple ID using AltStore or a similar sideload tool. This avoids requiring the project owner to pay for App Store distribution, but it is not a one-tap App Store install and free signing has periodic refresh limits. The actual IPA still needs to be built and installation-tested.
 
 ## Apple references
 
@@ -54,4 +54,4 @@ Android can be distributed as free APKs from GitHub Releases. iOS can also be fr
 
 ## Current state
 
-This is a feasibility and release-policy plan, not a claim that an iOS 10/12 app exists. The current iOS app remains iOS 16+ until the iOS 15 probe and any required backports pass CI and physical-device tests.
+The iOS 15 main-app-only build and unsigned IPA are pending CI. The script removes optional extension targets and restricted entitlements, uses app-local Application Support for the relay-passcode cache, and changes the display name to Matin Phone. No iOS 10/12 build exists.
