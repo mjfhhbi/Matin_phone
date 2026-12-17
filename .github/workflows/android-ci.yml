@@ -142,7 +142,6 @@ jobs:
       - name: Prepare Matin Phone iOS sideload target
         run: |
           python3 scripts/prepare_ios_legacy.py --root vendor/EZcall/ios
-          python3 scripts/prepare_ios_legacy.py --root vendor/EZcall/ios
 
       - name: Build iOS main app for iOS 16+ simulator
         working-directory: vendor/EZcall
@@ -185,10 +184,14 @@ jobs:
             CODE_SIGNING_REQUIRED=NO build
           APP_PATH=/tmp/MatinPhoneDeviceDerivedData/Build/Products/Release-iphoneos/ezcall.app
           test -d "$APP_PATH"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")" = "com.matinphone.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")" = "Matin Phone"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist")" = "16.0"
           mkdir -p /tmp/matinphone-ipa/Payload
           cp -R "$APP_PATH" /tmp/matinphone-ipa/Payload/MatinPhone.app
           (cd /tmp/matinphone-ipa && /usr/bin/zip -qry /tmp/MatinPhone-unsigned.ipa Payload)
           test -s /tmp/MatinPhone-unsigned.ipa
+          /usr/bin/unzip -t /tmp/MatinPhone-unsigned.ipa
 
       - name: Upload unsigned iOS IPA for AltStore signing
         uses: actions/upload-artifact@v4
