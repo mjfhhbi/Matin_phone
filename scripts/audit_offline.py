@@ -14,25 +14,25 @@ from pathlib import Path
 
 RULES = (
     ("android_voip_push", "android/app/src/main/java/app/ezcall/android/VoipPush.kt",
-     (r"ezcall-push\\.chbkn\\.dev", r"v1/ring")),
+     (r"ezcall-push\.chbkn\.dev", r"v1/ring")),
     ("android_internet_signaling", "android/shared/src/main/java/app/ezcall/android/InternetRoutes.kt",
-     (r"signal\\.nian\\.trade", r"connect\\.nian\\.trade", r"connect-backup\\.nian\\.trade", r"turn\\.nian\\.trade")),
+     (r"signal\.nian\.trade", r"connect\.nian\.trade", r"connect-backup\.nian\.trade", r"turn\.nian\.trade")),
     ("android_internet_link", "android/shared/src/main/java/app/ezcall/android/InternetLink.kt",
-     (r"WebSocket", r"wss?://", r"InternetRoutes\\.hosts")),
+     (r"WebSocket", r"wss?://", r"InternetRoutes\.hosts")),
     ("android_relay_attestation", "android/shared/src/main/java/app/ezcall/android/RelayProof.kt",
-     (r"signal\\.nian\\.trade", r"/v2/(challenge|proof)")),
+     (r"signal\.nian\.trade", r"/v2/(challenge|proof)")),
     ("android_remote_diagnostics", "android/shared/src/main/java/app/ezcall/android/ConnectionCheck.kt",
-     (r"ezcall-push\\.chbkn\\.dev", r"uploadDiagnosticReport")),
+     (r"ezcall-push\.chbkn\.dev", r"uploadDiagnosticReport")),
     ("ios_internet_link", "ios/ezcall/InternetLink.swift",
-     (r"URLSessionWebSocketTask", r"signal\\.nian\\.trade", r"connect-backup\\.nian\\.trade")),
+     (r"URLSessionWebSocketTask", r"signal\.nian\.trade", r"connect-backup\.nian\.trade")),
     ("ios_remote_push", "ios/ezcall/RelayController.swift",
-     (r"postPushRoute", r"syncPushRoutes", r"ezcall-push\\.chbkn\\.dev")),
+     (r"postPushRoute", r"syncPushRoutes", r"ezcall-push\.chbkn\.dev")),
     ("ios_voip_background_mode", "ios/ezcall/Info.plist",
      (r"<string>voip</string>",)),
     ("ios_apns_entitlement", "ios/Ezcall.entitlements",
      (r"aps-environment",)),
     ("ios_app_attest_entitlement", "ios/Ezcall.entitlements",
-     (r"com\\.apple\\.developer\\.devicecheck\\.appattest-environment",)),
+     (r"com\.apple\.developer\.devicecheck\.appattest-environment",)),
 )
 
 
@@ -88,7 +88,7 @@ def main() -> int:
     print(rendered)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered + "\\n", encoding="utf-8")
+        args.output.write_text(rendered + "\n", encoding="utf-8")
     return 1 if args.strict and findings else 0
 
 

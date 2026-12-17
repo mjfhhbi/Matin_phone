@@ -84,7 +84,7 @@ jobs:
           export ANDROID_HOME=/usr/local/lib/android/sdk
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           test -x "$SDKMANAGER"
-          printf "y\\n%.0s" {1..100} | "$SDKMANAGER" --licenses >/dev/null
+          yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -125,36 +125,36 @@ jobs:
         continue-on-error: true
         working-directory: vendor/EZcall
         run: |
-          xcodebuild -project ios/ezcall.xcodeproj \\
-            -scheme ezcall \\
-            -sdk iphonesimulator \\
-            -destination 'generic/platform=iOS Simulator' \\
-            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS15 \\
-            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \\
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \\
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS15 \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Build iOS app for simulator without signing
         working-directory: vendor/EZcall
         run: |
-          xcodebuild -project ios/ezcall.xcodeproj \\
-            -scheme ezcall \\
-            -sdk iphonesimulator \\
-            -destination 'generic/platform=iOS Simulator' \\
-            -derivedDataPath /tmp/MatinPhoneDerivedData \\
-            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \\
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/MatinPhoneDerivedData \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Run Swift protocol fixture checks
         working-directory: vendor/EZcall
         run: |
-          xcrun --sdk macosx swiftc \\
-            ios/ezcall/RelayWire.swift \\
-            ios/ezcall/LocalData.swift \\
-            ios/ezcall/DialLink.swift \\
-            ios/ezcall/SmsWorkflow.swift \\
-            ios/ezcall/RelayPasscode.swift \\
-            ios/Checks/WireCheck.swift \\
+          xcrun --sdk macosx swiftc \
+            ios/ezcall/RelayWire.swift \
+            ios/ezcall/LocalData.swift \
+            ios/ezcall/DialLink.swift \
+            ios/ezcall/SmsWorkflow.swift \
+            ios/ezcall/RelayPasscode.swift \
+            ios/Checks/WireCheck.swift \
             -o /tmp/matin-phone-wire-check
           /tmp/matin-phone-wire-check tests/protocol-v1.json tests/protocol-scenario.json
           swift ios/Checks/CallRoutingCheck.swift

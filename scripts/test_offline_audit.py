@@ -24,7 +24,7 @@ class OfflineAuditTests(unittest.TestCase):
             self.make_tree(root)
             target = root / MODULE.RULES[0][1]
             target.write_text(
-                'URL("https://ezcall-push.chbkn.dev/v1/ring")\\n',
+                'URL("https://ezcall-push.chbkn.dev/v1/ring")\n',
                 encoding="utf-8",
             )
             findings = MODULE.scan(root)
@@ -42,7 +42,7 @@ class OfflineAuditTests(unittest.TestCase):
             self.make_tree(root)
             local = root / MODULE.RULES[0][1]
             local.write_text(
-                'val peer = "192.168.1.8"\\nval loopback = "127.0.0.1"\\n',
+                'val peer = "192.168.1.8"\nval loopback = "127.0.0.1"\n',
                 encoding="utf-8",
             )
             self.assertEqual(MODULE.scan(root), [])
