@@ -3,7 +3,7 @@
 ## Device OS ceilings
 
 - iPhone 5: maximum iOS 10.3.4.
-- iPhone 6: maximum iOS 12.5.7.
+- iPhone 6: maximum iOS 12.5.8.
 - The pinned EZcall iOS project sets its app deployment target to iOS 16.0. Therefore neither iPhone 5 nor iPhone 6 can install or run this receiver build.
 
 ## Could an old iPhone act as the SIM Sender?
