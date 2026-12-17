@@ -1,4 +1,4 @@
-name: Android source validation
+name: Cross-platform source validation
 
 on:
   push:
@@ -20,11 +20,16 @@ on:
       - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
+concurrency:
+  group: matin-phone-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   android:
+    name: Android Sender and Receiver
     runs-on: ubuntu-latest
     steps:
       - name: Checkout pinned source
@@ -63,3 +68,46 @@ jobs:
             vendor/EZcall/android/receiver/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  ios:
+    name: iOS Receiver simulator build and protocol checks
+    runs-on: macos-26
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26"
+
+      - name: Install pinned WebRTC framework
+        run: python3 ios/prepare-webrtc.py
+        working-directory: vendor/EZcall
+
+      - name: Build iOS app for simulator without signing
+        working-directory: vendor/EZcall
+        run: |
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/MatinPhoneDerivedData \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Run Swift protocol fixture checks
+        working-directory: vendor/EZcall
+        run: |
+          xcrun --sdk macosx swiftc \
+            ios/ezcall/RelayWire.swift \
+            ios/ezcall/LocalData.swift \
+            ios/ezcall/DialLink.swift \
+            ios/ezcall/SmsWorkflow.swift \
+            ios/ezcall/RelayPasscode.swift \
+            ios/Checks/WireCheck.swift \
+            -o /tmp/matin-phone-wire-check
+          /tmp/matin-phone-wire-check tests/protocol-v1.json tests/protocol-scenario.json
+          swift ios/Checks/CallRoutingCheck.swift
