@@ -27,7 +27,6 @@ jobs:
 
   android-arm64:
     name: Android arm64 API 28 static library
-    needs: prepare-lock
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +62,6 @@ jobs:
 
   ios-arm64:
     name: iOS arm64 iOS 15 static library
-    needs: prepare-lock
     runs-on: macos-15
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "15.0"
@@ -72,10 +70,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
-      - uses: actions/download-artifact@v4
-        with:
-          name: noise-rust-mobile-spike-cargo-lock
-          path: security-spike/noise-rust-mobile
       - name: Build iOS static library
         run: cargo build --locked --release --manifest-path "$SPIKE_MANIFEST" --target aarch64-apple-ios
       - name: Verify static library
