@@ -12,6 +12,7 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 - iOS CoreBluetooth client scaffold that discovers, connects and reads protocol version.
 - Kotlin and Swift fail-closed pairing authorization state machines.
 - Matching tests for both state machines: no authorization before both user confirmations, mismatched SAS rejection, out-of-order event rejection, abort and disconnect reset.
+- Kotlin and Swift GATT stream reassemblers that turn arbitrary BLE byte chunks into complete MPHN frames, with matching tests for every two-part split, multiple frames per chunk, incomplete buffering, malformed headers and reset.
 - CI workflows for protocol tests and Android/iOS builds.
 
 ### BLE lifecycle hardening (latest)
@@ -43,7 +44,7 @@ The pairing state machine is only deterministic authorization logic. It is not a
 
 The product requirement is bidirectional, but the current BLE code does not yet implement iPhone-originated data. The Android GATT service currently exposes only a READ protocol-version characteristic; it has no RX WRITE characteristic, no TX NOTIFY characteristic/CCCD and no write callback. The iOS central only reads the version characteristic and has no write or notification subscription path. Therefore the current prototype remains discovery-only, not a bidirectional transport.
 
-The proposed first transport is Android GATT peripheral/server with an RX write stream (iPhone → Android) and TX notify stream (Android → iPhone). The iPhone remains the GATT central/client but can initiate application requests by writing RX. This is the required application-level Sender capability without reversing the BLE central/peripheral roles.
+A pure Kotlin/Swift GATT stream reassembler is now implemented and covered by cross-platform tests, but it is not yet connected to CoreBluetooth or Android GATT callbacks. The proposed first transport is Android GATT peripheral/server with an RX write stream (iPhone → Android) and TX notify stream (Android → iPhone). The iPhone remains the GATT central/client but can initiate application requests by writing RX. This is the required application-level Sender capability without reversing the BLE central/peripheral roles.
 
 The Galaxy A8 runs Android 9/API 28, so the baseline must be GATT. Tether's public protocol documentation confirms the same broad platform constraint: its L2CAP CoC path is Android 10+ and it falls back to GATT on Android 8/9. Its documented RX-write/TX-notify split, bounded chunking, and per-direction counters are useful architecture references only; Matin Phone must use its own UUIDs, framing, secure-channel review and implementation. See [Bidirectional BLE transport design](BIDIRECTIONAL_TRANSPORT_DESIGN.md).
 
