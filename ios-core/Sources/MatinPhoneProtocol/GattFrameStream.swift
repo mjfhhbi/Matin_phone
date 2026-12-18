@@ -11,13 +11,16 @@ public struct GattFrameStream {
     public var bufferedByteCount: Int { pending.count }
 
     public mutating func append(_ chunk: Data) throws -> [WireFrame] {
+        // Data.SubSequence preserves its original indices. Normalize incoming
+        // BLE fragments so all offsets below are relative to zero.
+        let bytes = Data(chunk)
         var frames: [WireFrame] = []
         var offset = 0
 
-        while offset < chunk.count {
+        while offset < bytes.count {
             if pending.count < Self.headerBytes {
-                let count = min(Self.headerBytes - pending.count, chunk.count - offset)
-                pending.append(chunk.subdata(in: offset..<(offset + count)))
+                let count = min(Self.headerBytes - pending.count, bytes.count - offset)
+                pending.append(bytes.subdata(in: offset..<(offset + count)))
                 offset += count
                 if pending.count < Self.headerBytes { break }
             }
@@ -31,8 +34,8 @@ public struct GattFrameStream {
             }
             let remaining = expectedSize - pending.count
             if remaining > 0 {
-                let count = min(remaining, chunk.count - offset)
-                pending.append(chunk.subdata(in: offset..<(offset + count)))
+                let count = min(remaining, bytes.count - offset)
+                pending.append(bytes.subdata(in: offset..<(offset + count)))
                 offset += count
             }
 
