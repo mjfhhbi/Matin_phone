@@ -78,19 +78,6 @@ class BlePeripheralService : Service() {
         }
         gattServer = server
 
-        val service = BluetoothGattService(SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY)
-        val versionCharacteristic = BluetoothGattCharacteristic(
-            VERSION_UUID,
-            BluetoothGattCharacteristic.PROPERTY_READ,
-            BluetoothGattCharacteristic.PERMISSION_READ
-        )
-        service.addCharacteristic(versionCharacteristic)
-        if (!server.addService(service)) {
-            Log.w(TAG, "Could not register Matin Phone GATT service")
-            stopSelf()
-            return
-        }
-
         advertiseSettings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setConnectable(true)
@@ -114,6 +101,18 @@ class BlePeripheralService : Service() {
             }
         }
         advertiser = leAdvertiser
+
+        val service = BluetoothGattService(SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY)
+        val versionCharacteristic = BluetoothGattCharacteristic(
+            VERSION_UUID,
+            BluetoothGattCharacteristic.PROPERTY_READ,
+            BluetoothGattCharacteristic.PERMISSION_READ
+        )
+        service.addCharacteristic(versionCharacteristic)
+        if (!server.addService(service)) {
+            Log.w(TAG, "Could not register Matin Phone GATT service")
+            stopSelf()
+        }
         // Advertising starts only after onServiceAdded confirms that GATT is ready.
     }
 
