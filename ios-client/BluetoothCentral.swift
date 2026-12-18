@@ -124,8 +124,10 @@ extension BluetoothCentral: CBCentralManagerDelegate {
               let peripheral = peripherals.first(where: { $0.state == .connected }) else { return }
         connectedPeripheral = peripheral
         intentionalDisconnect = false
+        protocolVersion = nil
         peripheral.delegate = self
-        status = "اتصال قبلی بازیابی شد."
+        status = "اتصال قبلی بازیابی شد؛ در حال بررسی سرویس و نسخه پروتکل…"
+        peripheral.discoverServices([serviceUUID])
     }
 
     func centralManager(
