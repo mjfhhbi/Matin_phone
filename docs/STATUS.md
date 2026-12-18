@@ -8,13 +8,13 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 
 - Kotlin and Swift MPHN v1 frame codecs.
 - Shared golden frame vector and malformed-frame rejection tests.
-- Android BLE GATT Sender scaffold that exposes only protocol version.
+- Android BLE GATT Sender scaffold that exposes only protocol version and rejects additional simultaneous clients (one-client prototype policy).
 - iOS CoreBluetooth client scaffold that discovers, connects and reads protocol version.
 - Kotlin and Swift fail-closed pairing authorization state machines.
 - Matching tests for both state machines: no authorization before both user confirmations, mismatched SAS rejection, out-of-order event rejection, abort and disconnect reset.
 - CI workflows for protocol tests and Android/iOS builds.
 
-### iOS BLE lifecycle hardening (latest)
+### BLE lifecycle hardening (latest)
 
 - Added explicit disconnect action in the iOS client.
 - Rejects unknown protocol versions and malformed version responses instead of displaying arbitrary values.
@@ -28,7 +28,7 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 - No six-digit SAS derivation or cryptographic verification.
 - No protected identity storage, peer pinning or persistent paired-device list.
 - No SMS, contacts, caller metadata, call state, call control or call audio transfer.
-- No multi-iPhone concurrent BLE support.
+- No multi-iPhone concurrent BLE support; Android scaffold currently accepts at most one BLE client at a time, pending physical validation.
 - No physical-device test or packet-capture evidence.
 
 The pairing state machine is only deterministic authorization logic. It is not a security boundary until a reviewed Noise adapter is integrated and its callbacks are connected exclusively to verified handshake results and authenticated peer confirmations.
