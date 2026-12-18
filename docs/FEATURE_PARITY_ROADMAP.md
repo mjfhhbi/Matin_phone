@@ -36,6 +36,22 @@ Do not copy the EZcall runtime into the product or make a Git submodule a runtim
 | Android receiver | A second Android device as client | P4; after iPhone client and Sender stabilize |
 | Internet relay / cloud wake-up | Not part of the offline product | Excluded; no accounts, public relay, PushKit service, quota or subscription |
 
+
+## Bidirectional device roles (required product capability)
+
+Matin Phone is bidirectional at the application/protocol layer: neither phone is permanently designated as the only sender or only receiver. Both peers may initiate authenticated requests, send events/data pages, receive responses, and acknowledge delivery. The protocol must support simultaneous in-flight transactions in both directions with independent request IDs, per-direction sequence/counter state, bounded queues, back-pressure, and explicit acknowledgements.
+
+Transport roles are separate from application roles. CoreBluetooth's central/peripheral roles and Android's GATT client/server roles may remain asymmetric for a given BLE connection; that does not make the application protocol one-way. The first implementation may keep Android as the BLE GATT peripheral and iPhone as central while allowing the iPhone to initiate commands and data transfers over that connection. A later transport-role negotiation/reversal is optional and must be proven on physical devices before being promised.
+
+### iPhone as application-level Sender
+
+- The iPhone must be able to initiate authenticated commands and send app-owned data to Android, not merely display data pushed by Android.
+- The iPhone can send message composition requests, call-control requests, acknowledgements, capability updates, and other explicitly authorized app data to Android.
+- The Android phone remains the device that can send carrier SMS through its SIM, subject to Android permissions/default-role/OEM support.
+- iOS does not expose unrestricted access to its native Messages database and does not let a third-party app send arbitrary carrier SMS through the iPhone's own SIM. Therefore "iPhone Sender" does **not** mean an unrestricted iPhone-SIM SMS relay. Any iPhone-originated carrier messaging must use an explicitly supported iOS API and its user/system consent flow; do not promise it as a general capability.
+- The UI and protocol must label the source device and direction clearly, and every privileged action must require explicit user intent and an authenticated peer.
+- Acceptance tests must prove iPhone-initiated request → Android handling → authenticated response/acknowledgement, and Android-initiated event → iPhone handling → acknowledgement, with internet disabled.
+
 ## Offline guarantees
 
 1. Pairing and ordinary SMS/call-event control must operate directly over BLE with cellular data and Wi-Fi internet disabled.
