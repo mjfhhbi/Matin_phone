@@ -17,6 +17,7 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 ### BLE lifecycle hardening (latest)
 
 - Added explicit disconnect action in the iOS client.
+- Requests iOS notification permission and shows a local alert when an established BLE link drops unexpectedly, including Bluetooth becoming unavailable; intentional user disconnects do not generate a redundant alert. Foreground notifications are presented as banners.
 - Rejects unknown protocol versions and malformed version responses instead of displaying arbitrary values.
 - Handles connection failure/disconnect and clears stale connection state when Bluetooth becomes unavailable.
 - Prevents selecting another peer while a connection is pending or active.
