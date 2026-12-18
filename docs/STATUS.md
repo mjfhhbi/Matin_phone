@@ -14,6 +14,14 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 - Matching tests for both state machines: no authorization before both user confirmations, mismatched SAS rejection, out-of-order event rejection, abort and disconnect reset.
 - CI workflows for protocol tests and Android/iOS builds.
 
+### iOS BLE lifecycle hardening (latest)
+
+- Added explicit disconnect action in the iOS client.
+- Rejects unknown protocol versions and malformed version responses instead of displaying arbitrary values.
+- Handles connection failure/disconnect and clears stale connection state when Bluetooth becomes unavailable.
+- Prevents selecting another peer while a connection is pending or active.
+- These changes remain a discovery prototype; no private data is sent.
+
 ### Not implemented
 
 - No Noise handshake or encrypted transport.
