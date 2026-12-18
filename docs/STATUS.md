@@ -70,6 +70,8 @@ No Noise implementation is approved for production. Noise-Rust at pinned commit 
 
 ## CI and release truth
 
-The latest Swift CI run on commit `c2116efd` exposed a crash caused by non-zero-based `Data.SubSequence` indices in the stream reassembler. The fix normalizes incoming data before indexing and was committed as `acf49e0`; its replacement CI run was still running when the subsequent GATT changes were made. The current GATT integration commit must be checked at its exact SHA; older successful workflows do not certify it. Current artifacts, when generated, are engineering prototypes only—not an SMS/call relay and not a production release.
+On exact branch HEAD `c3d07ebf06ebb4b685525074b5316bca2cc3b588`, the independent core workflow passed (Kotlin and Swift protocol tests) and the Android Sender build passed. The iOS Client simulator build was still queued at the last check; it is not yet verified. An earlier run exposed two reset-test mistakes, which were corrected: the reset tests now append a fresh complete frame after reset, and the Swift stream normalizes incoming Data fragments before indexing. Do not use older workflow results to claim success for a newer SHA.
+
+Any CI artifacts are engineering prototypes only—not an SMS/call relay and not a production release. The diagnostic BLE code has not been tested on the physical Galaxy A8 and iPhone 17, and no packet-capture evidence exists.
 
 No merge, release or distribution is authorized by this status document. Physical testing on the target phones and an independent security review remain mandatory.
