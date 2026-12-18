@@ -40,6 +40,10 @@ jobs:
           name: noise-rust-mobile-spike-cargo-lock
           path: security-spike/noise-rust-mobile
       - run: cargo test --locked --manifest-path "$SPIKE_MANIFEST"
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit locked dependency graph
+        run: cargo audit --file security-spike/noise-rust-mobile/Cargo.lock
 
   android-arm64:
     name: Android arm64 API 28 static library
