@@ -16,6 +16,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     var canScan: Bool { central?.state == .poweredOn }
     var isConnected: Bool { connectedPeripheral?.state == .connected }
+    var hasConnection: Bool { connectedPeripheral != nil }
 
     override init() {
         super.init()
@@ -69,6 +70,12 @@ final class BluetoothCentral: NSObject, ObservableObject {
             central.cancelPeripheralConnection(connectedPeripheral)
         }
     }
+
+    private func clearConnection() {
+        connectedPeripheral?.delegate = nil
+        connectedPeripheral = nil
+        protocolVersion = nil
+    }
 }
 
 extension BluetoothCentral: CBCentralManagerDelegate {
@@ -78,14 +85,18 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
         case .poweredOff:
             central.stopScan()
+            clearConnection()
             status = "Bluetooth خاموش است."
         case .unauthorized:
             central.stopScan()
+            clearConnection()
             status = "دسترسی Bluetooth برای برنامه مجاز نیست."
         case .unsupported:
             central.stopScan()
+            clearConnection()
             status = "این دستگاه از Bluetooth LE پشتیبانی نمی‌کند."
         case .resetting:
+            clearConnection()
             status = "Bluetooth در حال راه‌اندازی مجدد است."
         case .unknown:
             status = "وضعیت Bluetooth نامشخص است."
