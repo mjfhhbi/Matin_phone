@@ -8,16 +8,24 @@ Status: research only. No third-party Noise implementation has been integrated i
 - iOS Client: iOS 15 minimum, including the iPhone 7 compatibility target.
 - One identical Noise protocol name and wire behavior on both platforms.
 - Offline operation; no hosted service, account, runtime download or license payment.
-- Maintained source, compatible license, deterministic version pinning, official Noise test vectors and a reviewable transport API.
+- Immutable dependency pins, compatible licenses, official Noise test vectors and a reviewable transport API.
 
 ## Candidates
 
 | Candidate | Positive evidence | Blocking issue / risk | Decision |
 |---|---|---|---|
 | `trancee/noise-protocol` | Shared Kotlin and Swift implementations, common JSON test vectors and MIT/Unlicense terms | Its own manifests declare iOS 16 minimum and Java 21 toolchain; this excludes iPhone 7/iOS 15 and the Android 9 runtime target. | Reject for current device matrix. |
-| `swift-libp2p/swift-noise` + `rweather/noise-java` | Swift package declares iOS 13 support and MIT; Java library is pure Java and contains fallback X25519/ChaChaPoly implementations suitable for investigation on older Android runtimes. | Two separate implementations with different APIs; the Java project describes itself as a reference implementation. Cross-platform test-vector parity and Android 9 behavior must be independently proven. | Candidate pair for a test spike only; not approved. |
-| `rweather/noise-c` with libsodium backend | Single C implementation for both platforms, MIT, optional libsodium backend, and a substantial project history. A shared C core could avoid two independent Noise state machines. | Project describes itself as a reference implementation. Mobile build integration, libsodium packaging, iOS 15/Android 9 compilation and security review are not yet verified. | Preferred shared-core spike, not approved for production. |
-| `mcginty/snow` via Rust FFI | Widely used pure-Rust Noise implementation; current crate supports XX/IK and is available under Apache-2.0 OR MIT. | Crate explicitly warns it has not received a formal audit; Rust FFI/UniFFI, Android NDK and iOS integration add build complexity. | Backup candidate only. |
+| `swift-libp2p/swift-noise` + `rweather/noise-java` | Swift package declares iOS 13 minimum and MIT; Noise-Java is plain Java, MIT, with Java 8 source/target and fallback implementations for unsupported primitives. | Swift package uses Swift tools 6.0 and depends on swift-crypto 4.x. Its README explicitly calls the code a proof of concept and invites safer alternatives. Noise-Java describes itself as a reference implementation and its latest source push is from 2024. Separate state machines and APIs need cross-platform vector testing. Neither project claims a formal security audit. | Technically plausible compatibility spike, not production-approved. |
+| `rweather/noise-c` | MIT-licensed C API exposes handshake state, transcript hash, split cipher states and authenticated encrypt/decrypt. Supports optional libsodium backend and has its own vector/unit-test suites. | README describes it as a reference implementation. Build is Autotools-based, not CMake/SwiftPM; its static library source list includes a large crypto and protocol tree. Android NDK/iOS static builds, libsodium packaging and mobile lifecycle integration are not verified. | Do not prefer until a minimal Android/iOS build proof exists. |
+| `mcginty/snow` via Rust FFI | Pure-Rust Noise implementation; supports XX/IK and Apache-2.0 OR MIT licensing. | Crate warns it has not received a formal audit; Rust FFI/UniFFI, Android NDK and iOS integration add build complexity. | Backup candidate only. |
+
+## Key findings
+
+- iOS 15 compatibility is possible at the Swift package declaration level for swift-noise, but this is not proof of a successful iOS 15 device build.
+- Noise-Java's Java 8 bytecode target is promising for Android 9, but Android API 28 behavior, provider availability, RNG quality and all cipher fallbacks still need device-target tests.
+- Noise-C has the clearest low-level C API for transcript hash and split transport states, but its Autotools source composition makes it a non-trivial mobile integration. Do not assume it can be dropped into the current Android Gradle or Xcode projects.
+- A library's MIT license and successful compilation do not constitute a security audit. The candidate projects inspected here do not provide evidence of an independent formal audit.
+- Do not combine independent protocol code paths or introduce custom cryptographic glue merely to make integration convenient.
 
 ## Mandatory validation before choosing
 
@@ -31,4 +39,4 @@ Status: research only. No third-party Noise implementation has been integrated i
 
 ## Current decision
 
-Do not integrate the first library that happens to compile. The shared C implementation with libsodium is the first architecture to prototype because it can provide one Noise state machine to Android and iOS, but it remains unapproved until the complete target matrix and official vectors pass. If it cannot be built and reviewed cleanly, compare the separate Swift/Java pair against the same tests. No custom Noise handshake or hand-written cryptographic primitives are permitted.
+No candidate is approved for production. The next engineering task is a bounded compatibility spike: build swift-noise on the iOS 15 deployment target, compile Noise-Java into the Android app and run the same official XX test vectors in both CI jobs. In parallel, only investigate Noise-C if its full static-library build can be automated without maintaining a fragile hand-copied source list. Select the least risky implementation only after byte-for-byte cross-platform tests and review. No custom Noise handshake or hand-written cryptographic primitives are permitted.
