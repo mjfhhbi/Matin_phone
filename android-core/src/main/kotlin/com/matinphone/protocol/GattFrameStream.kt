@@ -22,7 +22,12 @@ class GattFrameStream {
                 if (pending.size < HEADER_BYTES) break
             }
 
-            val expectedSize = expectedFrameSize()
+            val expectedSize = try {
+                expectedFrameSize()
+            } catch (error: IllegalArgumentException) {
+                pending = ByteArray(0)
+                throw error
+            }
             val remaining = expectedSize - pending.size
             if (remaining > 0) {
                 val count = minOf(remaining, chunk.size - offset)
