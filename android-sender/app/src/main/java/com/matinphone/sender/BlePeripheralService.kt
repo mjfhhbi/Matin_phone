@@ -32,6 +32,8 @@ class BlePeripheralService : Service() {
     private var gattServer: BluetoothGattServer? = null
     private var advertiser: BluetoothLeAdvertiser? = null
     private var advertiseCallback: AdvertiseCallback? = null
+    private var advertiseSettings: AdvertiseSettings? = null
+    private var advertiseData: AdvertiseData? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -40,9 +42,8 @@ class BlePeripheralService : Service() {
         startPeripheral()
     }
 
-    override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY
-    }
+    override fun onStartCommand(intent: android.content.Intent?, flags: Int, startId: Int): Int =
+        START_STICKY
 
     private fun startPeripheral() {
         if (!hasBluetoothPermissions()) {
@@ -90,19 +91,19 @@ class BlePeripheralService : Service() {
             return
         }
 
-        val settings = AdvertiseSettings.Builder()
+        advertiseSettings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setConnectable(true)
             .setTimeout(0)
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
             .build()
 
-        val data = AdvertiseData.Builder()
+        advertiseData = AdvertiseData.Builder()
             .addServiceUuid(ParcelUuid(SERVICE_UUID))
             .setIncludeDeviceName(false)
             .build()
 
-        val callback = object : AdvertiseCallback() {
+        advertiseCallback = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
                 Log.i(TAG, "Matin Phone BLE advertising started")
             }
@@ -113,45 +114,72 @@ class BlePeripheralService : Service() {
             }
         }
         advertiser = leAdvertiser
-        advertiseCallback = callback
-        leAdvertiser.startAdvertising(settings, data, callback)
+        // Advertising starts only after onServiceAdded confirms that GATT is ready.
+    }
+
+    private fun startAdvertisingAfterGattRegistration() {
+        val serviceAdvertiser = advertiser ?: return
+        val settings = advertiseSettings ?: return
+        val data = advertiseData ?: return
+        val callback = advertiseCallback ?: return
+        if (!hasBluetoothPermissions()) {
+            Log.w(TAG, "Bluetooth permission missing before advertising")
+            stopSelf()
+            return
+        }
+        try {
+            serviceAdvertiser.startAdvertising(settings, data, callback)
+        } catch (security: SecurityException) {
+            Log.e(TAG, "Bluetooth permission denied while starting advertising", security)
+            stopSelf()
+        }
     }
 
     private val gattCallback = object : BluetoothGattServerCallback() {
+        override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+            if (service.uuid != SERVICE_UUID) return
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                startAdvertisingAfterGattRegistration()
+            } else {
+                Log.e(TAG, "GATT service registration failed: $status")
+                stopSelf()
+            }
+        }
+
         override fun onCharacteristicReadRequest(
             device: android.bluetooth.BluetoothDevice,
             requestId: Int,
             offset: Int,
             characteristic: BluetoothGattCharacteristic
         ) {
-            val value = byteArrayOf(PROTOCOL_VERSION.toByte())
-            val response = if (offset <= value.size) {
-                value.copyOfRange(offset, value.size)
-            } else {
-                byteArrayOf()
+            if (characteristic.uuid != VERSION_UUID) {
+                gattServer?.sendResponse(
+                    device, requestId, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, offset, null
+                )
+                return
             }
+            val value = byteArrayOf(PROTOCOL_VERSION.toByte())
+            val validOffset = offset in 0..value.size
+            val response = if (validOffset) value.copyOfRange(offset, value.size) else byteArrayOf()
             gattServer?.sendResponse(
                 device,
                 requestId,
-                if (offset <= value.size) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_INVALID_OFFSET,
+                if (validOffset) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_INVALID_OFFSET,
                 offset,
                 response
             )
         }
     }
 
-    private fun hasBluetoothPermissions(): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+    private fun hasBluetoothPermissions(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             (checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED &&
                 checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
-    }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Matin Phone connection",
-                NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, "Matin Phone connection", NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
@@ -183,6 +211,8 @@ class BlePeripheralService : Service() {
             }
         }
         advertiseCallback = null
+        advertiseSettings = null
+        advertiseData = null
         advertiser = null
         gattServer = null
     }
