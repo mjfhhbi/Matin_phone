@@ -59,12 +59,14 @@ class GattFrameStreamTest {
         assertEquals(0, stream.bufferedByteCount)
     }
 
-    @Test fun resetDropsPartialFrame() {
+    @Test fun resetDropsPartialFrameAndAcceptsFreshFrame() {
         val encoded = FrameCodec.encode(WireFrame(5, 1, ByteArray(10)))
         val stream = GattFrameStream()
         stream.append(encoded.copyOfRange(0, 8))
         stream.reset()
         assertEquals(0, stream.bufferedByteCount)
-        assertTrue(stream.append(encoded.copyOfRange(8, encoded.size)).isEmpty())
+        val frames = stream.append(encoded)
+        assertEquals(1, frames.size)
+        assertEquals(1L, frames.single().sequence)
     }
 }
