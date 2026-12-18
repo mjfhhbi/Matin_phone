@@ -22,6 +22,7 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 - Handles connection failure/disconnect and clears stale connection state when Bluetooth becomes unavailable.
 - Prevents selecting another peer while a connection is pending or active.
 - Enables the iOS `bluetooth-central` background mode and CoreBluetooth state restoration so iOS can relaunch/wake the app for eligible BLE events.
+- When CoreBluetooth restores an existing connection, the client resumes service discovery and re-validates the protocol version before treating the link as a verified prototype connection.
 - Requests notification permission and schedules a local alert for unexpected disconnects; intentional manual disconnects are silent. Foreground alerts are presented as banners.
 - Background delivery remains controlled by iOS and is not guaranteed after the user force-quits the app or disables notifications.
 - These changes remain a discovery prototype; no private data is sent.
