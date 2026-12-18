@@ -6,55 +6,55 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 
 ### Implemented in the independent tree
 
-- Kotlin and Swift MPHN v1 frame codecs.
-- Shared golden frame vector and malformed-frame rejection tests.
-- Android BLE GATT Sender scaffold that exposes only protocol version and rejects additional simultaneous clients (one-client prototype policy).
-- iOS CoreBluetooth client scaffold that discovers, connects and reads protocol version.
-- Kotlin and Swift fail-closed pairing authorization state machines.
-- Matching tests for both state machines: no authorization before both user confirmations, mismatched SAS rejection, out-of-order event rejection, abort and disconnect reset.
-- Kotlin and Swift GATT stream reassemblers that turn arbitrary BLE byte chunks into complete MPHN frames, with matching tests for every two-part split, multiple frames per chunk, incomplete buffering, malformed headers and reset.
+- Kotlin and Swift MPHN v1 frame codecs with a shared golden vector and malformed-frame tests.
+- Kotlin and Swift GATT stream reassemblers with tests for arbitrary two-part splits, multiple frames per chunk, incomplete buffering, malformed headers, oversized lengths and reset.
+- Android GATT service now exposes a version READ characteristic, RX WRITE/WRITE_WITHOUT_RESPONSE characteristic, TX NOTIFY characteristic and CCCD.
+- Android validates RX writes, reassembles MPHN frames, rejects malformed streams and discards unauthenticated frame payloads.
+- Android sends a fixed, non-sensitive MPHN diagnostic ping after the iPhone subscribes to TX notifications.
+- iOS discovers RX/TX/version characteristics, subscribes to TX notifications, reassembles incoming MPHN frames, and writes a fixed diagnostic ping to Android using write-with-response and platform-sized chunks.
+- iOS links the shared `ios-core` Swift package rather than maintaining a second frame codec.
+- The Android Sender app compiles the shared `android-core` Kotlin sources.
+- Android still enforces a one-client-at-a-time prototype policy.
+- Kotlin and Swift fail-closed pairing authorization state machines and their matching tests.
 - CI workflows for protocol tests and Android/iOS builds.
 
-### BLE lifecycle hardening (latest)
+### BLE transport status
 
-- Added explicit disconnect action in the iOS client.
-- Requests iOS notification permission and shows a local alert when an established BLE link drops unexpectedly, including Bluetooth becoming unavailable; intentional user disconnects do not generate a redundant alert. Foreground notifications are presented as banners.
-- Rejects unknown protocol versions and malformed version responses instead of displaying arbitrary values.
-- Handles connection failure/disconnect and clears stale connection state when Bluetooth becomes unavailable.
-- Prevents selecting another peer while a connection is pending or active.
-- Enables the iOS `bluetooth-central` background mode and CoreBluetooth state restoration so iOS can relaunch/wake the app for eligible BLE events.
-- When CoreBluetooth restores an existing connection, the client resumes service discovery and re-validates the protocol version before treating the link as a verified prototype connection.
-- Requests notification permission and schedules a local alert for unexpected disconnects; intentional manual disconnects are silent. Foreground alerts are presented as banners.
-- Background delivery remains controlled by iOS and is not guaranteed after the user force-quits the app or disables notifications.
-- These changes remain a discovery prototype; no private data is sent.
+The GATT RX/TX plumbing is now connected at source level in both apps. The iPhone can send a fixed diagnostic frame through RX; Android parses and discards it. Android emits a fixed diagnostic frame through TX; iPhone parses and discards it. This verifies intended data direction in the code path, but it is not yet a verified end-to-end physical BLE exchange.
+
+The diagnostic frames contain no SMS, contacts, caller IDs, call state or other private information. No arbitrary app payload is accepted for processing. The transport is not encrypted or authenticated. Do not send private information over it.
+
+### BLE lifecycle hardening
+
+- iOS has an explicit disconnect action and local alert for unexpected link loss.
+- Unknown protocol versions and malformed version responses are rejected.
+- Connection failure/disconnect clears stale transport state.
+- iOS CoreBluetooth state restoration and the `bluetooth-central` background mode are enabled.
+- Restored connections rediscover the service and revalidate the protocol version.
+- Background BLE delivery remains controlled by iOS and is not guaranteed after force-quit or if notifications are disabled.
 
 ### Not implemented
 
-- No Noise handshake or encrypted transport.
-- No six-digit SAS derivation or cryptographic verification.
+- No production Noise handshake or encrypted transport.
+- No cryptographic SAS derivation or verification.
 - No protected identity storage, peer pinning or persistent paired-device list.
 - No SMS, contacts, caller metadata, call state, call control or call audio transfer.
-- No multi-iPhone concurrent BLE support; Android scaffold currently accepts at most one BLE client at a time, pending physical validation.
+- No multi-iPhone concurrent BLE support.
 - No physical-device test or packet-capture evidence.
+- No MTU negotiation-based chunk sizing on Android TX, notification pacing, partial-frame timeout or production back-pressure.
+- No authenticated request/response, application acknowledgements, replay protection or durable delivery semantics.
 
 The pairing state machine is only deterministic authorization logic. It is not a security boundary until a reviewed Noise adapter is integrated and its callbacks are connected exclusively to verified handshake results and authenticated peer confirmations.
 
-
-## Bidirectional BLE transport gap (verified source review)
-
-The product requirement is bidirectional, but the current BLE code does not yet implement iPhone-originated data. The Android GATT service currently exposes only a READ protocol-version characteristic; it has no RX WRITE characteristic, no TX NOTIFY characteristic/CCCD and no write callback. The iOS central only reads the version characteristic and has no write or notification subscription path. Therefore the current prototype remains discovery-only, not a bidirectional transport.
-
-A pure Kotlin/Swift GATT stream reassembler is now implemented and covered by cross-platform tests, but it is not yet connected to CoreBluetooth or Android GATT callbacks. The proposed first transport is Android GATT peripheral/server with an RX write stream (iPhone → Android) and TX notify stream (Android → iPhone). The iPhone remains the GATT central/client but can initiate application requests by writing RX. This is the required application-level Sender capability without reversing the BLE central/peripheral roles.
-
-The Galaxy A8 runs Android 9/API 28, so the baseline must be GATT. Tether's public protocol documentation confirms the same broad platform constraint: its L2CAP CoC path is Android 10+ and it falls back to GATT on Android 8/9. Its documented RX-write/TX-notify split, bounded chunking, and per-direction counters are useful architecture references only; Matin Phone must use its own UUIDs, framing, secure-channel review and implementation. See [Bidirectional BLE transport design](BIDIRECTIONAL_TRANSPORT_DESIGN.md).
-
-No private data is allowed over the new RX/TX path until the selected secure handshake and encrypted record layer are implemented and verified. Physical tests on the Galaxy A8 and iPhone 17 are required before claiming bidirectional BLE support.
-
 ## Bidirectional sender/receiver requirement
 
-The product requirement is bidirectional at the application layer: iPhone and Android must both be able to initiate authenticated requests, send permitted app data/events, receive responses and acknowledge delivery. The current BLE transport prototype is still asymmetric (Android GATT peripheral, iOS central), but this transport-role asymmetry must not constrain application message direction. Initial implementation can keep that BLE topology while supporting iPhone-initiated commands/data over the established connection.
+The product requirement is bidirectional at the application layer. The current GATT transport topology remains Android peripheral/server and iOS central/client, but the iPhone now has a diagnostic RX write path and Android has a TX notification path. This does not yet enable SMS or private application data.
 
-The iPhone can act as an application-level Sender for permitted commands, acknowledgements, capability updates and app-owned data. This does not grant access to the iPhone's native Messages database or unrestricted carrier SMS sending through its own SIM; iOS does not provide those public APIs to third-party apps. Android remains the carrier-SMS sender through its SIM where Android permissions, roles and OEM behavior permit it. Bidirectional request/response and event/acknowledgement flows require offline acceptance tests in both directions.
+The iPhone can eventually act as an application-level Sender for permitted commands, acknowledgements, capability updates and app-owned data. This does not grant access to the iPhone's native Messages database or unrestricted carrier SMS sending through its own SIM; iOS does not provide those public APIs to third-party apps. Android remains the carrier-SMS sender through its SIM where Android permissions, roles and OEM behavior permit it.
+
+## Android 9 transport decision
+
+The Galaxy A8 runs Android 9/API 28, so the baseline remains GATT. The transport uses Matin Phone-owned UUIDs and does not depend on Tether source or runtime code. See [Bidirectional BLE transport design](BIDIRECTIONAL_TRANSPORT_DESIGN.md).
 
 ## Security library decision
 
@@ -70,6 +70,6 @@ No Noise implementation is approved for production. Noise-Rust at pinned commit 
 
 ## CI and release truth
 
-CI has previously passed Kotlin/Swift codec tests and Android/iOS build jobs on earlier commits. Every new commit must be checked at its own exact SHA; older successful workflows do not certify a newer commit. Current artifacts, when generated, are engineering prototypes only—not an SMS/call relay and not a production release.
+The latest Swift CI run on commit `c2116efd` exposed a crash caused by non-zero-based `Data.SubSequence` indices in the stream reassembler. The fix normalizes incoming data before indexing and was committed as `acf49e0`; its replacement CI run was still running when the subsequent GATT changes were made. The current GATT integration commit must be checked at its exact SHA; older successful workflows do not certify it. Current artifacts, when generated, are engineering prototypes only—not an SMS/call relay and not a production release.
 
 No merge, release or distribution is authorized by this status document. Physical testing on the target phones and an independent security review remain mandatory.
