@@ -25,3 +25,14 @@ cargo test --locked --manifest-path security-spike/noise-rust-mobile/Cargo.toml
 cargo build --locked --release --manifest-path security-spike/noise-rust-mobile/Cargo.toml --target aarch64-linux-android
 cargo build --locked --release --manifest-path security-spike/noise-rust-mobile/Cargo.toml --target aarch64-apple-ios
 ```
+
+
+## Dependency advisory triage (2026-12-19)
+
+The committed `Cargo.lock` pins the exact dependency graph used by the spike. The first `cargo audit` run reported `RUSTSEC-2026-0620` for `curve25519-dalek 4.1.3`. The advisory's own scope is narrower than the crate-level report: the incorrect arithmetic is in the AVX-512 backend on x86_64; it does not affect the serial, Fiat, or AVX2 backends, and explicitly states that X-only multiplication used by `x25519-dalek` is unaffected. For versions 4.0.0–4.1.3, the advisory says the affected AVX-512 backend requires a nightly compiler and an AVX-512-capable CPU.
+
+This spike uses the upstream `noise-rust-crypto::X25519` implementation only, not Edwards/Ristretto scalar multiplication. Its CI uses the stable Rust toolchain. The Android product target is `aarch64-linux-android` (API 28); the iOS target is `aarch64-apple-ios` (iOS 15). Therefore the reported AVX-512 path is not compiled or executable in the tested product target builds. The host smoke-test job is also pinned to stable Rust, so the nightly-only backend is not selected there.
+
+The raw `cargo audit` command still reports the advisory because it evaluates the crate/version without understanding the exact target architecture, compiler channel, or X25519-only call path. The CI audit job intentionally remains visible and failing rather than hiding or blanket-ignoring the advisory. Treat this as a documented, target-scoped non-applicability assessment—not as a patched dependency and not as a general clearance for x86_64/nightly builds. Reassess if the crypto profile, compiler channel, target architecture, or upstream dependency versions change.
+
+The lockfile is now committed and all spike builds use `--locked`; dependency resolution can no longer silently drift between CI jobs. This still does not replace an independent security audit of Noise-Rust, its adapter, the SHA-256 provider, or the FFI boundary.
