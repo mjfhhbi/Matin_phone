@@ -62,15 +62,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked
+      - name: Configure Android NDK linker
+        run: |
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TOOLCHAIN/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
+          echo "CC_aarch64_linux_android=$TOOLCHAIN/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$TOOLCHAIN/llvm-ar" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           name: noise-rust-mobile-spike-cargo-lock
           path: security-spike/noise-rust-mobile
       - name: Build Android static library
         working-directory: security-spike/noise-rust-mobile
-        run: cargo ndk -t arm64-v8a -p 28 build --locked --release
+        run: cargo build --locked --release --target aarch64-linux-android
       - name: Verify static library
         working-directory: security-spike/noise-rust-mobile
         run: test -s target/aarch64-linux-android/release/libmatin_phone_noise_rust_mobile_spike.a
