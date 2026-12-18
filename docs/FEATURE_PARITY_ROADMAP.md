@@ -68,4 +68,4 @@ Do not copy the EZcall runtime into the product or make a Git submodule a runtim
 
 ## Current implementation status
 
-The independent repository currently contains the initial Kotlin and Swift framing codecs and basic tests, plus a BLE discovery/connection scaffold that reads only the protocol version. Framing is not a secure channel. Secure pairing, encrypted sessions, telephony adapters, SMS/call UI, and physical-device validation are not complete. Do not distribute the current APK as a working phone relay.
+The independent repository currently contains Kotlin and Swift framing codecs with cross-platform golden-vector and malformed-frame tests, plus a BLE discovery/connection scaffold that reads only the protocol version. A Kotlin/Swift fail-closed pairing authorization state machine now requires both local user confirmation and an authenticated peer confirmation before exposing an authorization state; it is state logic only, not cryptography. No Noise handshake, encryption, key storage, telephony adapters, SMS/call UI, or physical-device validation is complete. Do not distribute the current APK as a working phone relay.
