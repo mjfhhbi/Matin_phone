@@ -39,6 +39,16 @@ The product work is on branch `rewrite/independent-native-core`, proposed throug
 The pairing state machine is only deterministic authorization logic. It is not a security boundary until a reviewed Noise adapter is integrated and its callbacks are connected exclusively to verified handshake results and authenticated peer confirmations.
 
 
+## Bidirectional BLE transport gap (verified source review)
+
+The product requirement is bidirectional, but the current BLE code does not yet implement iPhone-originated data. The Android GATT service currently exposes only a READ protocol-version characteristic; it has no RX WRITE characteristic, no TX NOTIFY characteristic/CCCD and no write callback. The iOS central only reads the version characteristic and has no write or notification subscription path. Therefore the current prototype remains discovery-only, not a bidirectional transport.
+
+The proposed first transport is Android GATT peripheral/server with an RX write stream (iPhone → Android) and TX notify stream (Android → iPhone). The iPhone remains the GATT central/client but can initiate application requests by writing RX. This is the required application-level Sender capability without reversing the BLE central/peripheral roles.
+
+The Galaxy A8 runs Android 9/API 28, so the baseline must be GATT. Tether's public protocol documentation confirms the same broad platform constraint: its L2CAP CoC path is Android 10+ and it falls back to GATT on Android 8/9. Its documented RX-write/TX-notify split, bounded chunking, and per-direction counters are useful architecture references only; Matin Phone must use its own UUIDs, framing, secure-channel review and implementation. See [Bidirectional BLE transport design](BIDIRECTIONAL_TRANSPORT_DESIGN.md).
+
+No private data is allowed over the new RX/TX path until the selected secure handshake and encrypted record layer are implemented and verified. Physical tests on the Galaxy A8 and iPhone 17 are required before claiming bidirectional BLE support.
+
 ## Bidirectional sender/receiver requirement
 
 The product requirement is bidirectional at the application layer: iPhone and Android must both be able to initiate authenticated requests, send permitted app data/events, receive responses and acknowledge delivery. The current BLE transport prototype is still asymmetric (Android GATT peripheral, iOS central), but this transport-role asymmetry must not constrain application message direction. Initial implementation can keep that BLE topology while supporting iPhone-initiated commands/data over the established connection.
