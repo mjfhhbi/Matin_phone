@@ -153,7 +153,11 @@ class BlePeripheralService : Service() {
                 device.address
             } catch (security: SecurityException) {
                 Log.w(TAG, "Could not identify connected BLE peer", security)
-                gattServer?.cancelConnection(device)
+                try {
+                    gattServer?.cancelConnection(device)
+                } catch (cancelSecurity: SecurityException) {
+                    Log.w(TAG, "Could not cancel unidentified BLE peer", cancelSecurity)
+                }
                 return
             }
 
@@ -265,13 +269,15 @@ class BlePeripheralService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (hasBluetoothPermissions()) {
-            try {
-                advertiseCallback?.let { advertiser?.stopAdvertising(it) }
-                gattServer?.close()
-            } catch (security: SecurityException) {
-                Log.w(TAG, "Bluetooth permission was revoked during shutdown", security)
-            }
+        try {
+            advertiseCallback?.let { advertiser?.stopAdvertising(it) }
+        } catch (security: SecurityException) {
+            Log.w(TAG, "Bluetooth permission was revoked before advertising shutdown", security)
+        }
+        try {
+            gattServer?.close()
+        } catch (security: SecurityException) {
+            Log.w(TAG, "Bluetooth permission was revoked before GATT shutdown", security)
         }
         synchronized(connectionLock) { connectedDeviceAddress = null }
         advertiseCallback = null
