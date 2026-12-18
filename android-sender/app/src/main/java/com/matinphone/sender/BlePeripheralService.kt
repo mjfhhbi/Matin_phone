@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.AdvertiseCallback
@@ -34,6 +35,8 @@ class BlePeripheralService : Service() {
     private var advertiseCallback: AdvertiseCallback? = null
     private var advertiseSettings: AdvertiseSettings? = null
     private var advertiseData: AdvertiseData? = null
+    private val connectionLock = Any()
+    private var connectedDeviceAddress: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -135,6 +138,52 @@ class BlePeripheralService : Service() {
     }
 
     private val gattCallback = object : BluetoothGattServerCallback() {
+        override fun onConnectionStateChange(
+            device: android.bluetooth.BluetoothDevice,
+            status: Int,
+            newState: Int
+        ) {
+            if (!hasBluetoothPermissions()) {
+                Log.w(TAG, "Bluetooth permission missing during connection state change")
+                stopSelf()
+                return
+            }
+
+            val address = try {
+                device.address
+            } catch (security: SecurityException) {
+                Log.w(TAG, "Could not identify connected BLE peer", security)
+                gattServer?.cancelConnection(device)
+                return
+            }
+
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                val accepted = synchronized(connectionLock) {
+                    if (connectedDeviceAddress == null || connectedDeviceAddress == address) {
+                        connectedDeviceAddress = address
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (!accepted) {
+                    Log.w(TAG, "Rejecting additional BLE peer; one active client is supported")
+                    try {
+                        gattServer?.cancelConnection(device)
+                    } catch (security: SecurityException) {
+                        Log.w(TAG, "Could not reject additional BLE peer", security)
+                    }
+                } else {
+                    Log.i(TAG, "BLE client connected")
+                }
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                synchronized(connectionLock) {
+                    if (connectedDeviceAddress == address) connectedDeviceAddress = null
+                }
+                Log.i(TAG, "BLE client disconnected (status=$status)")
+            }
+        }
+
         override fun onServiceAdded(status: Int, service: BluetoothGattService) {
             if (service.uuid != SERVICE_UUID) return
             if (status == BluetoothGatt.GATT_SUCCESS) {
@@ -209,6 +258,7 @@ class BlePeripheralService : Service() {
                 Log.w(TAG, "Bluetooth permission was revoked during shutdown", security)
             }
         }
+        synchronized(connectionLock) { connectedDeviceAddress = null }
         advertiseCallback = null
         advertiseSettings = null
         advertiseData = null
