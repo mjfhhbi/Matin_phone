@@ -46,6 +46,19 @@ class GattFrameStreamTest {
         assertEquals(0, stream.bufferedByteCount)
     }
 
+    @Test fun rejectsOversizedDeclaredLengthAndClearsBuffer() {
+        val stream = GattFrameStream()
+        val malformed = FrameCodec.encode(WireFrame(5, 1, byteArrayOf()))
+        malformed[10] = 0
+        malformed[11] = 0x10
+        malformed[12] = 0
+        malformed[13] = 1
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            stream.append(malformed)
+        }
+        assertEquals(0, stream.bufferedByteCount)
+    }
+
     @Test fun resetDropsPartialFrame() {
         val encoded = FrameCodec.encode(WireFrame(5, 1, ByteArray(10)))
         val stream = GattFrameStream()
