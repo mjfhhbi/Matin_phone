@@ -10,7 +10,7 @@ This is a product requirement, not a claim that the current prototype already wo
 
 - **SIM Sender:** Android phone with the active SIM and cellular service. It owns SMS and carrier-call operations.
 - **iPhone Client:** iPhone with Matin Phone installed. It is a remote interface and audio endpoint only when the Sender reports audio capability.
-- **Multiple clients:** One Sender may pair with multiple trusted clients, each separately approved and revocable. The initial implementation must support at least two clients; target eight after reliability and privacy tests.
+- **Multiple clients:** One Sender may pair with multiple trusted clients, each separately approved and revocable. Multi-iPhone support is a product goal. The initial implementation stays at one active BLE client until concurrent GATT behavior, isolation, battery use and revoke flows pass physical tests; then raise the tested limit (first target: two).
 - **Optional Android Client:** A second Android phone may be supported later using the same client protocol.
 
 ## Device scenarios
@@ -68,4 +68,4 @@ This is a product requirement, not a claim that the current prototype already wo
 
 ## Current implementation reality
 
-The repository currently has only the initial independent Kotlin and Swift frame codecs, basic tests and planning documents. There is no installable Matin Phone Sender or iOS Client yet; secure pairing, BLE transport, telephony integration, UI, multi-client management, audio relay and physical-device testing remain unimplemented.
+The repository has the initial Kotlin and Swift frame codecs, basic tests, an Android debug APK with BLE discovery/peripheral scaffolding, and an iOS Simulator build pipeline. The Android APK only advertises a BLE service and exposes the protocol version; it is not a phone relay. No physical iPhone-installable build has been verified. Secure pairing, telephony integration, SMS/call UI, multi-client management, audio relay and physical-device testing remain unimplemented.
