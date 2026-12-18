@@ -22,7 +22,13 @@ public struct GattFrameStream {
                 if pending.count < Self.headerBytes { break }
             }
 
-            let expectedSize = try expectedFrameSize()
+            let expectedSize: Int
+            do {
+                expectedSize = try expectedFrameSize()
+            } catch {
+                pending.removeAll(keepingCapacity: false)
+                throw error
+            }
             let remaining = expectedSize - pending.count
             if remaining > 0 {
                 let count = min(remaining, chunk.count - offset)
