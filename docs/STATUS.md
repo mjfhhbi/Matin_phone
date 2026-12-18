@@ -1,61 +1,77 @@
 # Project status
 
-## Verified CI outputs
+## Current independent implementation
 
-Latest verified run: [50154947199](https://github.com/mjfhhbi/Matin_phone/actions/runs/50154947199), commit `348c40940b98f77e26204ce06d6a4f3ae562bba9`.
+The product work is on branch `rewrite/independent-native-core`, proposed through [PR #2](https://github.com/mjfhhbi/Matin_phone/pull/2). The PR remains a draft and is not merged. The default `main` branch has not been changed by this work.
 
-- Android Sender and Receiver debug builds: **success**.
-- Android unit tests: **success**.
-- iOS 16+ simulator build and Swift protocol fixture checks: **success**.
-- iOS device build and unsigned IPA packaging: **success**. The IPA was inspected; it contains the Matin Phone display name and bundle ID `com.matinphone.app`, with minimum iOS 16.0.
-- Offline scanner unit tests: **success**, but the scan found **57 known remote-path matches**. This is not a clean offline audit.
-- Android 8/9 Receiver compatibility experiment: **failed** during lint with 73 errors and 106 warnings after temporarily lowering minSdk. It was explicitly non-blocking. The normal Android 10+ Receiver build passed.
-- The strict-offline release gate was skipped because this was a push build, not a release event.
+### Implemented in the independent tree
 
-## What the artifacts actually are
+- Kotlin and Swift MPHN v1 frame codecs with a shared golden vector and malformed-frame tests.
+- Kotlin and Swift GATT stream reassemblers with tests for arbitrary two-part splits, multiple frames per chunk, incomplete buffering, malformed headers, oversized lengths and reset.
+- Android GATT service now exposes a version READ characteristic, RX WRITE/WRITE_WITHOUT_RESPONSE characteristic, TX NOTIFY characteristic and CCCD.
+- Android validates RX writes, reassembles MPHN frames, rejects malformed streams and discards unauthenticated frame payloads.
+- Android sends a fixed, non-sensitive MPHN diagnostic ping after the iPhone subscribes to TX notifications.
+- iOS discovers RX/TX/version characteristics, subscribes to TX notifications, reassembles incoming MPHN frames, and writes a fixed diagnostic ping to Android using write-with-response and platform-sized chunks.
+- iOS links the shared `ios-core` Swift package rather than maintaining a second frame codec.
+- The Android Sender app compiles the shared `android-core` Kotlin sources.
+- Android still enforces a one-client-at-a-time prototype policy.
+- Kotlin and Swift fail-closed pairing authorization state machines and their matching tests.
+- CI workflows for protocol tests and Android/iOS builds.
 
-- Android artifact `ezcall-upstream-debug-apks` contains `app-debug.apk` (Sender) and `receiver-debug.apk`. These are **upstream EZcall debug APKs**, not branded or strict-offline Matin Phone APKs.
-- iOS artifact `matin-phone-unsigned-ipa` is a Matin Phone-branded, **unsigned** IPA. It needs signing/sideloading before installation. It is not an App Store release.
-- CI artifacts are temporary downloads, not permanent public releases.
+### BLE transport status
 
-## Source and architecture
+The GATT RX/TX plumbing is now connected at source level in both apps. The iPhone can send a fixed diagnostic frame through RX; Android parses and discards it. Android emits a fixed diagnostic frame through TX; iPhone parses and discards it. This verifies intended data direction in the code path, but it is not yet a verified end-to-end physical BLE exchange.
 
-- [x] Repository initialized and upstream EZcall source pinned at `ec57261d825beb30eb2aeb9e9cf207056506c8f6`.
-- [x] iOS sideload preparation removes optional extension embedding and uses a minimal entitlement file.
-- [x] Android 9 call-audio API limitations documented.
-- [x] Legacy iPhone and broad device compatibility limits documented.
-- [ ] Replace the upstream submodule build with a maintained Matin Phone offline fork/patch set.
-- [ ] Remove or compile out remote signaling, internet relay, remote call wake-up, diagnostic upload, and remote update paths.
-- [ ] Add network-destination allowlisting and packet-capture tests.
-- [ ] Rebrand Android application IDs and labels to Matin Phone.
-- [ ] Implement capability negotiation and feature gating across OS/device versions.
-- [ ] Build signed Android release APKs.
-- [ ] Test unsigned iOS IPA installation using a free Apple-ID sideload route.
-- [ ] Physical BLE, SMS, call-control, background and reconnect tests.
+The diagnostic frames contain no SMS, contacts, caller IDs, call state or other private information. No arbitrary app payload is accepted for processing. The transport is not encrypted or authenticated. Do not send private information over it.
 
-## Compatibility findings
+### BLE lifecycle hardening
 
-- Android Sender upstream floor: Android 8 / API 26, with BLE peripheral advertising and telephony requirements.
-- Android Receiver upstream floor: Android 10 / API 29. The Android 8/9 lowering experiment did not pass lint, so do not claim Android 8/9 Receiver support.
-- iPhone Receiver upstream floor: iOS 16. The iOS 16+ simulator and device builds passed; no physical iPhone test has been done.
-- The iOS 15 compatibility probe has **not** been run in the current workflow. Older iPhones capped below iOS 16 are not currently supported.
-- Android 8–12L may support SMS and call controls, but upstream call-audio relay requires Android 13+ and compatible hardware. Android 9 call audio is not supported by the documented upstream path.
-- iOS BLE background execution is constrained by Apple's lifecycle rules. Force-quit and always-on behavior cannot be guaranteed.
+- iOS has an explicit disconnect action and local alert for unexpected link loss.
+- Unknown protocol versions and malformed version responses are rejected.
+- Connection failure/disconnect clears stale transport state.
+- iOS CoreBluetooth state restoration and the `bluetooth-central` background mode are enabled.
+- Restored connections rediscover the service and revalidate the protocol version.
+- Background BLE delivery remains controlled by iOS and is not guaranteed after force-quit or if notifications are disabled.
 
-## Strict-offline audit findings
+### Not implemented
 
-The pinned upstream code is **not strict-offline**. The latest static audit found 57 matches in:
-- Android VoIP push and remote wake-up.
-- Android InternetRoutes / InternetLink / relay proof.
-- Android remote diagnostics.
-- iOS InternetLink and remote signaling.
-- iOS PushKit route registration and remote wake-up.
-- iOS VoIP background mode and APNs/App Attest entitlements.
+- No production Noise handshake or encrypted transport.
+- No cryptographic SAS derivation or verification.
+- No protected identity storage, peer pinning or persistent paired-device list.
+- No SMS, contacts, caller metadata, call state, call control or call audio transfer.
+- No multi-iPhone concurrent BLE support.
+- No physical-device test or packet-capture evidence.
+- No MTU negotiation-based chunk sizing on Android TX, notification pacing, partial-frame timeout or production back-pressure.
+- No authenticated request/response, application acknowledgements, replay protection or durable delivery semantics.
 
-A static match count is a source-review signal, not a packet capture. The code must be patched and dynamically tested before calling it offline. Do not distribute current upstream APKs as Matin Phone or claim strict-offline behavior.
+The pairing state machine is only deterministic authorization logic. It is not a security boundary until a reviewed Noise adapter is integrated and its callbacks are connected exclusively to verified handshake results and authenticated peer confirmations.
 
-## Distribution and cost
+## Bidirectional sender/receiver requirement
 
-- Android APK distribution through GitHub Releases can be free.
-- An unsigned iOS IPA can be built in CI, but public App Store distribution requires Apple's signing and developer-program requirements. Free per-device sideloading requires user-side signing/install steps and is not one-tap distribution.
-- No subscription, quota, paid relay, or mandatory cloud account is intended for core local features.
+The product requirement is bidirectional at the application layer. The current GATT transport topology remains Android peripheral/server and iOS central/client, but the iPhone now has a diagnostic RX write path and Android has a TX notification path. This does not yet enable SMS or private application data.
+
+The iPhone can eventually act as an application-level Sender for permitted commands, acknowledgements, capability updates and app-owned data. This does not grant access to the iPhone's native Messages database or unrestricted carrier SMS sending through its own SIM; iOS does not provide those public APIs to third-party apps. Android remains the carrier-SMS sender through its SIM where Android permissions, roles and OEM behavior permit it.
+
+## Android 9 transport decision
+
+The Galaxy A8 runs Android 9/API 28, so the baseline remains GATT. The transport uses Matin Phone-owned UUIDs and does not depend on Tether source or runtime code. See [Bidirectional BLE transport design](BIDIRECTIONAL_TRANSPORT_DESIGN.md).
+
+## Security library decision
+
+No Noise implementation is approved for production. Noise-Rust at pinned commit `ffb4de5b752c88256ea31c118c0c4af5269093fc` remains research-only. Its isolated spike passed XX smoke tests and Android API 28/iOS 15 static-library builds. `cargo audit` reports `RUSTSEC-2026-0620` for `curve25519-dalek 4.1.3`, but the advisory is specifically limited to the AVX-512 backend on x86_64 and explicitly excludes X-only multiplication used by x25519-dalek. The spike uses only X25519, stable Rust and ARM64 Android/iOS targets, so this code path is not compiled or executable in the tested target builds. The raw audit warning remains visible (not suppressed); this is a target-scoped non-applicability assessment, not a patched dependency or blanket clearance. The isolated spike branch now commits its Cargo.lock and uses `--locked`. Reassess if target, compiler, crypto profile or dependency changes. No independent audit was found, so this is not production approval. Snow 0.10.3 has a Trail of Bits assessment (10 findings; 1 medium, 1 low, 8 informational; 1Password reported 8 resolved and 2 informational remaining) and fixes for later 2026 advisories, but source review found raw private-key, cipher-key and chaining-key storage without explicit zeroization in the inspected default path. Keep Snow as a build baseline only unless a separately reviewed zeroization solution is proven. Android API 28 and iOS 15 builds, official vectors, cross-implementation interoperability, dependency audit, FFI review and key-lifecycle review are mandatory before any integration. The swift-noise/noise-java pair remains a fallback without independent audit evidence for the inspected implementations. Noise-C remains rejected for this project as a reference implementation with a broad conditional crypto build surface. Do not write a custom Noise handshake or custom cryptographic primitives.
+
+## Platform targets
+
+- Android Sender: Galaxy A8 2018, SM-A530F/DS, Android 9.
+- Main iOS Receiver: iPhone 17, iOS 26.
+- iOS 15 / iPhone 7 compatibility remains a build-and-device test target, not a verified support claim.
+- Two-way call audio on Android 9 is not promised.
+- iOS background BLE is subject to OS scheduling and is not guaranteed after force-quit.
+
+## CI and release truth
+
+On exact branch HEAD `2a0cefad9fd10aff44ea8037c09b7dad019a6439`, all three current workflows completed successfully: Kotlin and Swift protocol tests, Android Sender build, and iOS Client simulator build. These results certify this exact source revision only; they do not prove physical BLE interoperability or product functionality.
+
+Any CI artifacts are engineering prototypes only—not an SMS/call relay and not a production release. The diagnostic BLE code has not been tested on the physical Galaxy A8 and iPhone 17, and no packet-capture evidence exists.
+
+No merge, release or distribution is authorized by this status document. Physical testing on the target phones and an independent security review remain mandatory.

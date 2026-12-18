@@ -1,0 +1,44 @@
+name: Independent core checks
+
+on:
+  push:
+    branches:
+      - main
+      - rewrite/independent-native-core
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin-core:
+    name: Kotlin protocol tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run Kotlin tests
+        run: gradle test --no-daemon
+
+  swift-core:
+    name: Swift protocol tests
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: ios-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '5.10'
+      - name: Run Swift tests
+        run: swift test
