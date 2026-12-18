@@ -40,7 +40,7 @@ The pairing state machine is only deterministic authorization logic. It is not a
 
 ## Security library decision
 
-No reviewed candidate is approved for production. The inspected swift-noise/noise-java pair is not integrated because its own project descriptions identify proof-of-concept/reference implementations and no independent audit evidence was found. Noise-C was rejected for this project as a reference implementation with a broad conditional crypto build surface. Do not write a custom Noise handshake or custom cryptographic primitives.
+No Noise implementation is approved for production. Snow is now the leading candidate for an isolated mobile build-and-vector spike: Trail of Bits performed a 2024 assessment (10 findings; 1 medium, 1 low, 8 informational; 1Password reported 8 resolved and 2 informational remaining), while the latest 0.10.3 release includes fixes for the later 2026 advisories. The audit predates the current release and does not certify Matin Phone's FFI or mobile integration; the v0.10.3 tag README still carries the old no-audit warning. Android API 28 and iOS 15 builds, official vectors, Kotlin/Swift interoperability and FFI review are mandatory before any integration. The swift-noise/noise-java pair remains a fallback without independent audit evidence for the inspected implementations. Noise-C remains rejected for this project as a reference implementation with a broad conditional crypto build surface. Do not write a custom Noise handshake or custom cryptographic primitives.
 
 ## Platform targets
 
