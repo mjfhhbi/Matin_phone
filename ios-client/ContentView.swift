@@ -27,6 +27,12 @@ struct ContentView: View {
                 .disabled(!bluetooth.canScan || bluetooth.hasConnection)
 
                 if bluetooth.hasConnection {
+                    Button("ارسال پیام آزمایشی به Android") {
+                        bluetooth.sendDiagnosticPing()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!bluetooth.canSendDiagnosticPing)
+
                     Button("قطع اتصال") {
                         bluetooth.disconnect()
                     }
