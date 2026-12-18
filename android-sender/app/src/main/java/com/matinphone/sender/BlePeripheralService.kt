@@ -220,7 +220,7 @@ class BlePeripheralService : Service() {
             if (characteristic.service?.uuid != SERVICE_UUID ||
                 characteristic.uuid != VERSION_UUID
             ) {
-                gattServer?.sendResponse(
+                sendReadResponse(
                     device, requestId, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, offset, null
                 )
                 return
@@ -228,13 +228,29 @@ class BlePeripheralService : Service() {
             val value = byteArrayOf(PROTOCOL_VERSION.toByte())
             val validOffset = offset in 0..value.size
             val response = if (validOffset) value.copyOfRange(offset, value.size) else byteArrayOf()
-            gattServer?.sendResponse(
+            sendReadResponse(
                 device,
                 requestId,
                 if (validOffset) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_INVALID_OFFSET,
                 offset,
                 response
             )
+        }
+    }
+
+    private fun sendReadResponse(
+        device: android.bluetooth.BluetoothDevice,
+        requestId: Int,
+        status: Int,
+        offset: Int,
+        value: ByteArray?
+    ) {
+        try {
+            gattServer?.sendResponse(device, requestId, status, offset, value)
+        } catch (security: SecurityException) {
+            // Android 12+ requires BLUETOOTH_CONNECT here; permissions can be revoked
+            // while a GATT callback is already in flight.
+            Log.w(TAG, "Bluetooth permission was revoked before GATT read response", security)
         }
     }
 
