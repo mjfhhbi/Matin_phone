@@ -51,12 +51,14 @@ final class GattFrameStreamTests: XCTestCase {
         XCTAssertEqual(stream.bufferedByteCount, 0)
     }
 
-    func testResetDropsPartialFrame() throws {
+    func testResetDropsPartialFrameAndAcceptsFreshFrame() throws {
         let encoded = try FrameCodec.encode(WireFrame(type: 5, sequence: 1, payload: Data(repeating: 0, count: 10)))
         var stream = GattFrameStream()
         _ = try stream.append(encoded.prefix(8))
         stream.reset()
         XCTAssertEqual(stream.bufferedByteCount, 0)
-        XCTAssertTrue(try stream.append(encoded.suffix(from: 8)).isEmpty)
+        let frames = try stream.append(encoded)
+        XCTAssertEqual(frames.count, 1)
+        XCTAssertEqual(frames.first?.sequence, 1)
     }
 }
