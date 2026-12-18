@@ -19,7 +19,7 @@ final class PairingAuthorizationTests: XCTestCase {
     }
 
     func testPeerConfirmationFirstStillRequiresLocalConfirmation() throws {
-        var pairing = readyForConfirmation()
+        var pairing = try readyForConfirmation()
         try pairing.acceptAuthenticatedPeerConfirmation(matchesLocalDisplay: true)
         XCTAssertFalse(pairing.canExchangePrivateData)
         try pairing.confirmLocalUser(matchesPeerDisplay: true)
@@ -27,7 +27,7 @@ final class PairingAuthorizationTests: XCTestCase {
     }
 
     func testMismatchedSASFailsClosedAndClearsDisplayedCode() throws {
-        var pairing = readyForConfirmation()
+        var pairing = try readyForConfirmation()
         try pairing.confirmLocalUser(matchesPeerDisplay: false)
         XCTAssertEqual(pairing.state, .failed)
         XCTAssertFalse(pairing.canExchangePrivateData)
@@ -43,7 +43,7 @@ final class PairingAuthorizationTests: XCTestCase {
     }
 
     func testDisconnectRevokesCurrentSessionAndClearsState() throws {
-        var pairing = readyForConfirmation()
+        var pairing = try readyForConfirmation()
         try pairing.confirmLocalUser(matchesPeerDisplay: true)
         try pairing.acceptAuthenticatedPeerConfirmation(matchesLocalDisplay: true)
         XCTAssertTrue(pairing.canExchangePrivateData)
@@ -55,7 +55,7 @@ final class PairingAuthorizationTests: XCTestCase {
     }
 
     func testAbortCannotBeReusedWithoutNewConnection() throws {
-        var pairing = readyForConfirmation()
+        var pairing = try readyForConfirmation()
         pairing.abort()
         XCTAssertEqual(pairing.state, .failed)
         XCTAssertFalse(pairing.canExchangePrivateData)
