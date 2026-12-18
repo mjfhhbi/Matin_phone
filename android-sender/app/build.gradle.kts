@@ -15,6 +15,8 @@ android {
         versionName = "0.1.0"
     }
 
+    sourceSets.getByName("main").java.srcDir("../../android-core/src/main/kotlin")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
