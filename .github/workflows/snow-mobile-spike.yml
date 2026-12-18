@@ -64,9 +64,11 @@ jobs:
           name: snow-mobile-spike-cargo-lock
           path: security-spike/snow-mobile
       - name: Build Android static library
-        run: cargo ndk -t arm64-v8a -p 28 build --locked --release --manifest-path "$SPIKE_MANIFEST"
+        working-directory: security-spike/snow-mobile
+        run: cargo ndk -t arm64-v8a -p 28 build --locked --release
       - name: Verify static library
-        run: test -s security-spike/snow-mobile/target/aarch64-linux-android/release/libmatin_phone_snow_mobile_spike.a
+        working-directory: security-spike/snow-mobile
+        run: test -s target/aarch64-linux-android/release/libmatin_phone_snow_mobile_spike.a
       - uses: actions/upload-artifact@v4
         with:
           name: snow-mobile-spike-android-arm64-api28
