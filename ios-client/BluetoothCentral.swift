@@ -23,7 +23,11 @@ final class BluetoothCentral: NSObject, ObservableObject {
     override init() {
         super.init()
         DisconnectNotification.shared.requestAuthorization()
-        central = CBCentralManager(delegate: self, queue: .main)
+        central = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [CBCentralManagerOptionRestoreIdentifierKey: "com.matinphone.client.bluetooth-central"]
+        )
     }
 
     func startScan() {
@@ -113,6 +117,15 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         @unknown default:
             status = "وضعیت Bluetooth پشتیبانی‌نشده است."
         }
+    }
+
+    func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
+        guard let peripherals = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
+              let peripheral = peripherals.first(where: { $0.state == .connected }) else { return }
+        connectedPeripheral = peripheral
+        intentionalDisconnect = false
+        peripheral.delegate = self
+        status = "اتصال قبلی بازیابی شد."
     }
 
     func centralManager(
