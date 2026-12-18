@@ -2,18 +2,28 @@ import Foundation
 import Combine
 import CoreBluetooth
 import UserNotifications
+import MatinPhoneProtocol
 
 final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var status = "در حال آماده‌سازی Bluetooth…"
     @Published private(set) var devices: [CBPeripheral] = []
     @Published private(set) var protocolVersion: String?
+    @Published private(set) var canSendDiagnosticPing = false
 
     private var central: CBCentralManager!
     private var connectedPeripheral: CBPeripheral?
     private var intentionalDisconnect = false
+    private var rxCharacteristic: CBCharacteristic?
+    private var txCharacteristic: CBCharacteristic?
+    private var txNotificationsReady = false
+    private var frameStream = GattFrameStream()
+    private var writeQueue: [Data] = []
+    private var writeInProgress = false
 
     private let serviceUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000001")
     private let versionUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000002")
+    private let rxUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000003")
+    private let txUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000004")
     private let supportedProtocolVersion: UInt8 = 1
 
     var canScan: Bool { central?.state == .poweredOn }
@@ -35,10 +45,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
             status = "Bluetooth آیفون روشن و آماده نیست."
             return
         }
-
-        if let connectedPeripheral {
-            central.cancelPeripheralConnection(connectedPeripheral)
-        }
+        if let connectedPeripheral { central.cancelPeripheralConnection(connectedPeripheral) }
         central.stopScan()
         devices.removeAll()
         protocolVersion = nil
@@ -60,7 +67,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         central.stopScan()
         connectedPeripheral = peripheral
         intentionalDisconnect = false
-        protocolVersion = nil
+        resetTransportState()
         status = "در حال اتصال به گوشی اندرویدی…"
         central.connect(peripheral, options: nil)
     }
@@ -72,12 +79,64 @@ final class BluetoothCentral: NSObject, ObservableObject {
         central.cancelPeripheralConnection(connectedPeripheral)
     }
 
+    /// Sends only a fixed diagnostic "ping" frame. Private data is blocked until
+    /// an authenticated encrypted transport is implemented and explicitly enabled.
+    func sendDiagnosticPing() {
+        guard let peripheral = connectedPeripheral,
+              let rx = rxCharacteristic,
+              protocolVersion == String(supportedProtocolVersion),
+              txNotificationsReady,
+              !writeInProgress,
+              writeQueue.isEmpty else {
+            status = "مسیر آزمایشی ارسال هنوز آماده نیست."
+            return
+        }
+        do {
+            let frame = try FrameCodec.encode(
+                WireFrame(type: 5, sequence: 43, payload: Data("ping".utf8))
+            )
+            let maximum = peripheral.maximumWriteValueLength(for: .withResponse)
+            guard maximum > 0 else {
+                status = "اندازه مجاز بسته Bluetooth نامعتبر است."
+                return
+            }
+            writeQueue = stride(from: 0, to: frame.count, by: maximum).map { start in
+                frame.subdata(in: start..<min(start + maximum, frame.count))
+            }
+            status = "در حال ارسال فریم آزمایشی به Android…"
+            writeNextChunk()
+        } catch {
+            status = "ساخت فریم آزمایشی ناموفق بود."
+        }
+    }
+
+    private func writeNextChunk() {
+        guard let peripheral = connectedPeripheral,
+              let rx = rxCharacteristic,
+              !writeQueue.isEmpty else {
+            writeInProgress = false
+            return
+        }
+        writeInProgress = true
+        let chunk = writeQueue.removeFirst()
+        peripheral.writeValue(chunk, for: rx, type: .withResponse)
+    }
+
     private func failCurrentConnection(_ message: String) {
         status = message
         protocolVersion = nil
-        if let connectedPeripheral {
-            central.cancelPeripheralConnection(connectedPeripheral)
-        }
+        canSendDiagnosticPing = false
+        if let connectedPeripheral { central.cancelPeripheralConnection(connectedPeripheral) }
+    }
+
+    private func resetTransportState() {
+        rxCharacteristic = nil
+        txCharacteristic = nil
+        txNotificationsReady = false
+        canSendDiagnosticPing = false
+        frameStream.reset()
+        writeQueue.removeAll()
+        writeInProgress = false
     }
 
     private func clearConnection(notifyIfUnexpected: Bool = false) {
@@ -85,6 +144,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         connectedPeripheral?.delegate = nil
         connectedPeripheral = nil
         protocolVersion = nil
+        resetTransportState()
         if notifyIfUnexpected && hadConnection && !intentionalDisconnect {
             DisconnectNotification.shared.notifyDisconnected()
         }
@@ -125,6 +185,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         connectedPeripheral = peripheral
         intentionalDisconnect = false
         protocolVersion = nil
+        resetTransportState()
         peripheral.delegate = self
         status = "اتصال قبلی بازیابی شد؛ در حال بررسی سرویس و نسخه پروتکل…"
         peripheral.discoverServices([serviceUUID])
@@ -146,7 +207,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             central.cancelPeripheralConnection(peripheral)
             return
         }
-        status = "اتصال Bluetooth برقرار شد؛ در حال بررسی نسخه پروتکل…"
+        status = "اتصال Bluetooth برقرار شد؛ در حال بررسی سرویس و نسخه پروتکل…"
         peripheral.delegate = self
         peripheral.discoverServices([serviceUUID])
     }
@@ -159,6 +220,7 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         guard peripheral.identifier == connectedPeripheral?.identifier else { return }
         connectedPeripheral = nil
         protocolVersion = nil
+        resetTransportState()
         status = "اتصال برقرار نشد: \(error?.localizedDescription ?? "خطای نامشخص")"
     }
 
@@ -171,11 +233,10 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         peripheral.delegate = nil
         connectedPeripheral = nil
         protocolVersion = nil
+        resetTransportState()
         let wasIntentional = intentionalDisconnect
         intentionalDisconnect = false
-        if !wasIntentional {
-            DisconnectNotification.shared.notifyDisconnected()
-        }
+        if !wasIntentional { DisconnectNotification.shared.notifyDisconnected() }
         status = error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد."
     }
 }
@@ -188,7 +249,7 @@ extension BluetoothCentral: CBPeripheralDelegate {
             failCurrentConnection("سرویس Matin Phone پیدا نشد.")
             return
         }
-        peripheral.discoverCharacteristics([versionUUID], for: service)
+        peripheral.discoverCharacteristics([versionUUID, rxUUID, txUUID], for: service)
     }
 
     func peripheral(
@@ -197,14 +258,21 @@ extension BluetoothCentral: CBPeripheralDelegate {
         error: Error?
     ) {
         guard peripheral.identifier == connectedPeripheral?.identifier else { return }
-        guard service.uuid == serviceUUID,
-              error == nil,
-              let characteristic = service.characteristics?.first(where: { $0.uuid == versionUUID }),
-              characteristic.properties.contains(.read) else {
-            failCurrentConnection("مشخصه قابل‌خواندن نسخه پروتکل پیدا نشد.")
+        guard service.uuid == serviceUUID, error == nil,
+              let characteristics = service.characteristics,
+              let version = characteristics.first(where: { $0.uuid == versionUUID }),
+              version.properties.contains(.read),
+              let rx = characteristics.first(where: { $0.uuid == rxUUID }),
+              rx.properties.contains(.write),
+              let tx = characteristics.first(where: { $0.uuid == txUUID }),
+              tx.properties.contains(.notify) else {
+            failCurrentConnection("مشخصه‌های RX/TX یا نسخه پروتکل معتبر نیستند.")
             return
         }
-        peripheral.readValue(for: characteristic)
+        rxCharacteristic = rx
+        txCharacteristic = tx
+        peripheral.setNotifyValue(true, for: tx)
+        peripheral.readValue(for: version)
     }
 
     func peripheral(
@@ -213,24 +281,82 @@ extension BluetoothCentral: CBPeripheralDelegate {
         error: Error?
     ) {
         guard peripheral.identifier == connectedPeripheral?.identifier,
+              characteristic.service?.uuid == serviceUUID else { return }
+
+        if characteristic.uuid == versionUUID {
+            guard error == nil, let data = characteristic.value, data.count == 1 else {
+                failCurrentConnection("پاسخ نسخه پروتکل نامعتبر است.")
+                return
+            }
+            let receivedVersion = data[0]
+            guard receivedVersion == supportedProtocolVersion else {
+                failCurrentConnection("نسخه پروتکل پشتیبانی نمی‌شود: \(receivedVersion)")
+                return
+            }
+            protocolVersion = String(receivedVersion)
+            status = txNotificationsReady
+                ? "مسیر BLE دوطرفه آماده است؛ فقط فریم آزمایشی، بدون داده شخصی."
+                : "نسخه پروتکل تأیید شد؛ در انتظار فعال‌شدن کانال دریافت…"
+            canSendDiagnosticPing = txNotificationsReady
+            return
+        }
+
+        guard characteristic.uuid == txUUID else { return }
+        guard error == nil, let data = characteristic.value else {
+            status = "دریافت اعلان BLE ناموفق بود."
+            return
+        }
+        do {
+            let frames = try frameStream.append(data)
+            if !frames.isEmpty {
+                // Do not surface or process unauthenticated payload bytes.
+                status = "فریم آزمایشی از Android دریافت شد؛ محتوای آن به‌دلیل نبود رمزنگاری دور ریخته شد."
+            }
+        } catch {
+            frameStream.reset()
+            failCurrentConnection("جریان فریم BLE خراب بود؛ اتصال برای ایمنی قطع می‌شود.")
+        }
+    }
+
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didUpdateNotificationStateFor characteristic: CBCharacteristic,
+        error: Error?
+    ) {
+        guard peripheral.identifier == connectedPeripheral?.identifier,
               characteristic.service?.uuid == serviceUUID,
-              characteristic.uuid == versionUUID else { return }
-        guard error == nil, let data = characteristic.value, data.count == 1 else {
-            failCurrentConnection("پاسخ نسخه پروتکل نامعتبر است.")
+              characteristic.uuid == txUUID else { return }
+        guard error == nil, characteristic.isNotifying else {
+            failCurrentConnection("فعال‌سازی کانال اعلان TX ناموفق بود.")
             return
         }
+        txNotificationsReady = true
+        canSendDiagnosticPing = protocolVersion == String(supportedProtocolVersion)
+        status = "مسیر BLE دوطرفه آماده است؛ فقط فریم آزمایشی، بدون داده شخصی."
+    }
 
-        let receivedVersion = data[0]
-        guard receivedVersion == supportedProtocolVersion else {
-            failCurrentConnection("نسخه پروتکل پشتیبانی نمی‌شود: \(receivedVersion)")
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didWriteValueFor characteristic: CBCharacteristic,
+        error: Error?
+    ) {
+        guard peripheral.identifier == connectedPeripheral?.identifier,
+              characteristic.service?.uuid == serviceUUID,
+              characteristic.uuid == rxUUID else { return }
+        guard error == nil else {
+            writeQueue.removeAll()
+            writeInProgress = false
+            status = "ارسال فریم آزمایشی ناموفق بود."
             return
         }
-
-        protocolVersion = String(receivedVersion)
-        status = "اتصال آزمایشی موفق شد. انتقال پیامک و تماس هنوز فعال نیست."
+        if writeQueue.isEmpty {
+            writeInProgress = false
+            status = "فریم آزمایشی به Android ارسال شد؛ این نسخه هنوز داده شخصی را منتقل نمی‌کند."
+        } else {
+            writeNextChunk()
+        }
     }
 }
-
 
 private final class DisconnectNotification: NSObject, UNUserNotificationCenterDelegate {
     static let shared = DisconnectNotification()
@@ -250,7 +376,6 @@ private final class DisconnectNotification: NSObject, UNUserNotificationCenterDe
         content.title = "Matin Phone"
         content.body = "اتصال به گوشی اندرویدی قطع شد."
         content.sound = .default
-
         let request = UNNotificationRequest(
             identifier: UUID().uuidString,
             content: content,
