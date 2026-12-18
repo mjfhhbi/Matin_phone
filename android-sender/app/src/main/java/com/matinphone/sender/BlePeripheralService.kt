@@ -157,6 +157,19 @@ class BlePeripheralService : Service() {
                 return
             }
 
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                synchronized(connectionLock) {
+                    if (connectedDeviceAddress == address) connectedDeviceAddress = null
+                }
+                Log.w(TAG, "BLE connection state change failed: status=$status")
+                try {
+                    gattServer?.cancelConnection(device)
+                } catch (security: SecurityException) {
+                    Log.w(TAG, "Could not cancel failed BLE connection", security)
+                }
+                return
+            }
+
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 val accepted = synchronized(connectionLock) {
                     if (connectedDeviceAddress == null || connectedDeviceAddress == address) {
@@ -180,7 +193,7 @@ class BlePeripheralService : Service() {
                 synchronized(connectionLock) {
                     if (connectedDeviceAddress == address) connectedDeviceAddress = null
                 }
-                Log.i(TAG, "BLE client disconnected (status=$status)")
+                Log.i(TAG, "BLE client disconnected")
             }
         }
 
@@ -200,7 +213,9 @@ class BlePeripheralService : Service() {
             offset: Int,
             characteristic: BluetoothGattCharacteristic
         ) {
-            if (characteristic.uuid != VERSION_UUID) {
+            if (characteristic.service?.uuid != SERVICE_UUID ||
+                characteristic.uuid != VERSION_UUID
+            ) {
                 gattServer?.sendResponse(
                     device, requestId, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, offset, null
                 )
