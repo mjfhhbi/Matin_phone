@@ -40,6 +40,17 @@ final class GattFrameStreamTests: XCTestCase {
         XCTAssertEqual(stream.bufferedByteCount, 0)
     }
 
+    func testRejectsOversizedDeclaredLengthAndClearsBuffer() throws {
+        var stream = GattFrameStream()
+        var malformed = try FrameCodec.encode(WireFrame(type: 5, sequence: 1, payload: Data()))
+        malformed[10] = 0
+        malformed[11] = 0x10
+        malformed[12] = 0
+        malformed[13] = 1
+        XCTAssertThrowsError(try stream.append(malformed))
+        XCTAssertEqual(stream.bufferedByteCount, 0)
+    }
+
     func testResetDropsPartialFrame() throws {
         let encoded = try FrameCodec.encode(WireFrame(type: 5, sequence: 1, payload: Data(repeating: 0, count: 10)))
         var stream = GattFrameStream()
