@@ -1,0 +1,37 @@
+name: iOS Client build
+
+on:
+  push:
+    branches:
+      - main
+      - rewrite/independent-native-core
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ios-client:
+    name: Build iOS Client
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild \
+            -project ios-client/MatinPhoneClient.xcodeproj \
+            -scheme MatinPhoneClient \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: matin-phone-ios-simulator-app
+          path: build/DerivedData/Build/Products/Debug-iphonesimulator/MatinPhoneClient.app
+          if-no-files-found: error
+          retention-days: 14

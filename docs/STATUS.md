@@ -1,61 +1,57 @@
 # Project status
 
-## Verified CI outputs
+## Current independent implementation
 
-Latest verified run: [50154947199](https://github.com/mjfhhbi/Matin_phone/actions/runs/50154947199), commit `348c40940b98f77e26204ce06d6a4f3ae562bba9`.
+The product work is on branch `rewrite/independent-native-core`, proposed through [PR #2](https://github.com/mjfhhbi/Matin_phone/pull/2). The PR remains a draft and is not merged. The default `main` branch has not been changed by this work.
 
-- Android Sender and Receiver debug builds: **success**.
-- Android unit tests: **success**.
-- iOS 16+ simulator build and Swift protocol fixture checks: **success**.
-- iOS device build and unsigned IPA packaging: **success**. The IPA was inspected; it contains the Matin Phone display name and bundle ID `com.matinphone.app`, with minimum iOS 16.0.
-- Offline scanner unit tests: **success**, but the scan found **57 known remote-path matches**. This is not a clean offline audit.
-- Android 8/9 Receiver compatibility experiment: **failed** during lint with 73 errors and 106 warnings after temporarily lowering minSdk. It was explicitly non-blocking. The normal Android 10+ Receiver build passed.
-- The strict-offline release gate was skipped because this was a push build, not a release event.
+### Implemented in the independent tree
 
-## What the artifacts actually are
+- Kotlin and Swift MPHN v1 frame codecs.
+- Shared golden frame vector and malformed-frame rejection tests.
+- Android BLE GATT Sender scaffold that exposes only protocol version and rejects additional simultaneous clients (one-client prototype policy).
+- iOS CoreBluetooth client scaffold that discovers, connects and reads protocol version.
+- Kotlin and Swift fail-closed pairing authorization state machines.
+- Matching tests for both state machines: no authorization before both user confirmations, mismatched SAS rejection, out-of-order event rejection, abort and disconnect reset.
+- CI workflows for protocol tests and Android/iOS builds.
 
-- Android artifact `ezcall-upstream-debug-apks` contains `app-debug.apk` (Sender) and `receiver-debug.apk`. These are **upstream EZcall debug APKs**, not branded or strict-offline Matin Phone APKs.
-- iOS artifact `matin-phone-unsigned-ipa` is a Matin Phone-branded, **unsigned** IPA. It needs signing/sideloading before installation. It is not an App Store release.
-- CI artifacts are temporary downloads, not permanent public releases.
+### BLE lifecycle hardening (latest)
 
-## Source and architecture
+- Added explicit disconnect action in the iOS client.
+- Requests iOS notification permission and shows a local alert when an established BLE link drops unexpectedly, including Bluetooth becoming unavailable; intentional user disconnects do not generate a redundant alert. Foreground notifications are presented as banners.
+- Rejects unknown protocol versions and malformed version responses instead of displaying arbitrary values.
+- Handles connection failure/disconnect and clears stale connection state when Bluetooth becomes unavailable.
+- Prevents selecting another peer while a connection is pending or active.
+- Enables the iOS `bluetooth-central` background mode and CoreBluetooth state restoration so iOS can relaunch/wake the app for eligible BLE events.
+- When CoreBluetooth restores an existing connection, the client resumes service discovery and re-validates the protocol version before treating the link as a verified prototype connection.
+- Requests notification permission and schedules a local alert for unexpected disconnects; intentional manual disconnects are silent. Foreground alerts are presented as banners.
+- Background delivery remains controlled by iOS and is not guaranteed after the user force-quits the app or disables notifications.
+- These changes remain a discovery prototype; no private data is sent.
 
-- [x] Repository initialized and upstream EZcall source pinned at `ec57261d825beb30eb2aeb9e9cf207056506c8f6`.
-- [x] iOS sideload preparation removes optional extension embedding and uses a minimal entitlement file.
-- [x] Android 9 call-audio API limitations documented.
-- [x] Legacy iPhone and broad device compatibility limits documented.
-- [ ] Replace the upstream submodule build with a maintained Matin Phone offline fork/patch set.
-- [ ] Remove or compile out remote signaling, internet relay, remote call wake-up, diagnostic upload, and remote update paths.
-- [ ] Add network-destination allowlisting and packet-capture tests.
-- [ ] Rebrand Android application IDs and labels to Matin Phone.
-- [ ] Implement capability negotiation and feature gating across OS/device versions.
-- [ ] Build signed Android release APKs.
-- [ ] Test unsigned iOS IPA installation using a free Apple-ID sideload route.
-- [ ] Physical BLE, SMS, call-control, background and reconnect tests.
+### Not implemented
 
-## Compatibility findings
+- No Noise handshake or encrypted transport.
+- No six-digit SAS derivation or cryptographic verification.
+- No protected identity storage, peer pinning or persistent paired-device list.
+- No SMS, contacts, caller metadata, call state, call control or call audio transfer.
+- No multi-iPhone concurrent BLE support; Android scaffold currently accepts at most one BLE client at a time, pending physical validation.
+- No physical-device test or packet-capture evidence.
 
-- Android Sender upstream floor: Android 8 / API 26, with BLE peripheral advertising and telephony requirements.
-- Android Receiver upstream floor: Android 10 / API 29. The Android 8/9 lowering experiment did not pass lint, so do not claim Android 8/9 Receiver support.
-- iPhone Receiver upstream floor: iOS 16. The iOS 16+ simulator and device builds passed; no physical iPhone test has been done.
-- The iOS 15 compatibility probe has **not** been run in the current workflow. Older iPhones capped below iOS 16 are not currently supported.
-- Android 8–12L may support SMS and call controls, but upstream call-audio relay requires Android 13+ and compatible hardware. Android 9 call audio is not supported by the documented upstream path.
-- iOS BLE background execution is constrained by Apple's lifecycle rules. Force-quit and always-on behavior cannot be guaranteed.
+The pairing state machine is only deterministic authorization logic. It is not a security boundary until a reviewed Noise adapter is integrated and its callbacks are connected exclusively to verified handshake results and authenticated peer confirmations.
 
-## Strict-offline audit findings
+## Security library decision
 
-The pinned upstream code is **not strict-offline**. The latest static audit found 57 matches in:
-- Android VoIP push and remote wake-up.
-- Android InternetRoutes / InternetLink / relay proof.
-- Android remote diagnostics.
-- iOS InternetLink and remote signaling.
-- iOS PushKit route registration and remote wake-up.
-- iOS VoIP background mode and APNs/App Attest entitlements.
+No Noise implementation is approved for production. Snow is now the leading candidate for an isolated mobile build-and-vector spike: Trail of Bits performed a 2024 assessment (10 findings; 1 medium, 1 low, 8 informational; 1Password reported 8 resolved and 2 informational remaining), while the latest 0.10.3 release includes fixes for the later 2026 advisories. The audit predates the current release and does not certify Matin Phone's FFI or mobile integration; the v0.10.3 tag README still carries the old no-audit warning. Android API 28 and iOS 15 builds, official vectors, Kotlin/Swift interoperability and FFI review are mandatory before any integration. The swift-noise/noise-java pair remains a fallback without independent audit evidence for the inspected implementations. Noise-C remains rejected for this project as a reference implementation with a broad conditional crypto build surface. Do not write a custom Noise handshake or custom cryptographic primitives.
 
-A static match count is a source-review signal, not a packet capture. The code must be patched and dynamically tested before calling it offline. Do not distribute current upstream APKs as Matin Phone or claim strict-offline behavior.
+## Platform targets
 
-## Distribution and cost
+- Android Sender: Galaxy A8 2018, SM-A530F/DS, Android 9.
+- Main iOS Receiver: iPhone 17, iOS 26.
+- iOS 15 / iPhone 7 compatibility remains a build-and-device test target, not a verified support claim.
+- Two-way call audio on Android 9 is not promised.
+- iOS background BLE is subject to OS scheduling and is not guaranteed after force-quit.
 
-- Android APK distribution through GitHub Releases can be free.
-- An unsigned iOS IPA can be built in CI, but public App Store distribution requires Apple's signing and developer-program requirements. Free per-device sideloading requires user-side signing/install steps and is not one-tap distribution.
-- No subscription, quota, paid relay, or mandatory cloud account is intended for core local features.
+## CI and release truth
+
+CI has previously passed Kotlin/Swift codec tests and Android/iOS build jobs on earlier commits. Every new commit must be checked at its own exact SHA; older successful workflows do not certify a newer commit. Current artifacts, when generated, are engineering prototypes only—not an SMS/call relay and not a production release.
+
+No merge, release or distribution is authorized by this status document. Physical testing on the target phones and an independent security review remain mandatory.

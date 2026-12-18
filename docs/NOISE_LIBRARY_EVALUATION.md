@@ -1,0 +1,65 @@
+# Noise library compatibility review
+
+Status: research only. No third-party Noise implementation has been integrated into Matin Phone. Do not enable private data until a library passes the target-platform build, cross-platform test vectors, review and security release gates.
+
+## Required target matrix
+
+- Android Sender: Android 9 / API 28 on Samsung Galaxy A8.
+- iOS Client: iOS 15 minimum, including the iPhone 7 compatibility target.
+- One identical Noise protocol name and wire behavior on both platforms.
+- Offline operation; no hosted service, account, runtime download or license payment.
+- Immutable dependency pins, compatible licenses, official Noise test vectors and a reviewable transport API.
+
+## Candidates
+
+| Candidate | Positive evidence | Blocking issue / risk | Decision |
+|---|---|---|---|
+| `trancee/noise-protocol` | Shared Kotlin and Swift implementations, common JSON test vectors and MIT/Unlicense terms | Its own manifests declare iOS 16 minimum and Java 21 toolchain; this excludes iPhone 7/iOS 15 and the Android 9 runtime target. | Reject for current device matrix. |
+| `swift-libp2p/swift-noise` + `rweather/noise-java` | Swift package declares iOS 13 minimum and MIT; README documents XX/IK, channel binding and transport cipher states. Its latest inspected source includes tests for edge cases, nonce overflow and rekeying. Noise-Java is plain Java, MIT, with Java 8 source/target. | Swift package requires Swift tools 6.0 and depends on swift-crypto 4.x. The Swift repository has a small contributor/activity footprint and no independent audit evidence was found. Noise-Java describes itself as a reference implementation; its last source push is 2024-03-28 and it has no claimed independent formal audit. Different state machines and APIs require full interoperability validation. | Do not select as the first mobile integration candidate. Keep as a fallback only if a Snow-based shared Rust bridge fails target builds. |
+| `rweather/noise-c` | MIT-licensed C API exposes handshake state, transcript hash, split cipher states and authenticated encrypt/decrypt. Supports optional libsodium backend and has its own vector/unit-test suites. | README explicitly calls it a reference implementation. At inspected revision `cfe25410979a87391bb9ac8d4d4bef64e9f268c6`, the build is Autotools-based; `src/protocol/Makefile.am` selects a broad set of protocol, Curve448/Goldilocks, NewHope, AES, ChaCha, Poly1305, SHA-2, Ed25519 and backend sources through conditional branches. Android NDK/iOS static builds and backend packaging are unverified. | Reject as current production choice; source/build surface is broad and it is still a reference implementation. |
+| `mcginty/snow` via Rust FFI | Pure-Rust implementation, active release line, Apache-2.0 OR MIT. Trail of Bits performed an independent assessment (four engineer-weeks; 10 findings: 1 medium, 1 low, 8 informational). 1Password reports 8/10 findings resolved, including the medium nonce-handling flaw and invalid-PSK panic; two longer-horizon informational findings remain. The current main-branch README links the audit, but the v0.10.3 release-tag README still contains the pre-publication 'not formally audited' warning. | Audit is from 2024 and does not certify later revisions. Public advisories disclosed Dec 2026: the handshake rollback issue is fixed in 0.10.2; the two low-severity correctness issues are addressed in 0.10.3. Current 0.10.3 requires Rust 1.87 / edition 2024. Android API 28 and iOS 15 builds, FFI boundary, key handling and cross-platform behavior are not yet tested in this project. | Advance to an isolated mobile FFI/build-and-vector spike at exact version 0.10.3. Not approved for production or private-data transport until all project gates pass. |
+
+## Snow audit and current advisory review
+
+- Trail of Bits' public assessment was conducted for AgileBits/1Password in March 2024 and published in June 2026. 1Password describes four engineer-weeks of manual review and automated testing, with 10 findings: one medium, one low and eight informational. It reports eight resolved, including the nonce-handling issue and invalid-PSK panic; two informational findings remained at publication. This is meaningful independent evidence, but it is not a blanket certification of all later Snow versions or of Matin Phone's integration. The current Snow `main` README links the assessment and removed the old disclaimer; the immutable `v0.10.3` tag's README still says it has not received a formal audit, because that tag predates the documentation-only audit announcement. We therefore treat the audit as evidence for the reviewed code/revision and require an independent review of the exact dependency and bridge used here.
+- Snow's GitHub security index lists a moderate handshake rollback advisory (GHSA-hxgq-9wwm-g797) and two low-severity advisories (GHSA-5396-6p4r-5hxg, GHSA-wgf2-rcv2-vhhr), all published Dec 1, 2026. The release notes for 0.10.3 state that it follows 0.10.2 to fix two additional low-severity correctness issues. Pinning 0.10.3 is therefore the minimum version for this spike; do not use older versions. The moderate rollback issue was fixed in 0.10.2.
+- Inspected `Cargo.toml` for Snow 0.10.3: edition 2024 and `rust-version = 1.87`. Its pure-Rust design is a plausible single implementation for both platforms, but Rust target builds and FFI are not yet verified.
+- Proposed spike boundary: isolated Rust `staticlib`/C ABI wrapper only; no BLE callbacks, telephony permissions, keychain/keystore integration or private data. Build for Android API 28 and iOS 15, run official Noise vectors, then test deterministic Kotlin/Swift interoperability. Treat any FFI wrapper as security-sensitive code requiring panic containment, strict buffer validation, ownership rules and zeroization review.
+
+## Immutable source revisions inspected
+
+The following revisions were inspected during the compatibility spike; these are research references, not approved dependencies:
+
+- `swift-libp2p/swift-noise`: `0adfd28786322784860fb3c8f228591c6e8fd92f` (main as inspected 2026-12-18).
+  - `Package.swift` uses Swift tools 6.0, declares iOS 13, and resolves `swift-crypto` from 4.0.0.
+  - Its README lists the XX pattern and official vector tests. It does not contain the proof-of-concept warning; that warning belongs to the separate `swift-libp2p-noise` integration package. The standalone Swift library still has a small repository footprint and no independent audit evidence was found.
+  - The XX test source includes the requested `Noise_XX_25519_ChaChaPoly_SHA256` vector family. Presence of vectors is not an independent security audit.
+- `rweather/noise-java`: `49377b6dfc6a1e75740bce2318118291a57c0d6e` (master).
+  - `pom.xml` targets Java 8 and declares MIT licensing.
+  - The project describes itself as a reference implementation. A Java 8 target alone does not establish Android API 28 provider, entropy, or device compatibility.
+- The GitHub source metadata showed no formal independent security audit claim for either candidate.
+
+## Key findings
+
+- iOS 15 compatibility is possible at the Swift package declaration level for swift-noise, but this is not proof of a successful iOS 15 device build.
+- The Swift tools 6.0 manifest is a toolchain requirement; the current iOS CI must be checked for its exact Xcode/Swift toolchain before attempting integration.
+- Noise-Java's Java 8 bytecode target is promising for Android 9, but Android API 28 behavior, provider availability, RNG quality and all cipher fallbacks still need device-target tests.
+- Noise-C was inspected at immutable revision `cfe25410979a87391bb9ac8d4d4bef64e9f268c6`. Its Autotools build recursively composes several libraries and conditionally selects crypto backends; the protocol archive also compiles multiple reference crypto implementations and ancillary algorithms. A handwritten reduced source list would create a high-risk fork of upstream build logic. Do not assume it can be dropped into the current Android Gradle or Xcode projects.
+- A permissive license and successful compilation do not constitute a security audit. Snow has credible independent audit evidence, but the audit predates the current release and leaves two informational findings; the latest advisories must also be tracked.
+- Do not combine independent protocol code paths or introduce custom cryptographic glue merely to make integration convenient.
+
+## Mandatory validation before choosing
+
+1. Pin an immutable release or commit and record its license and transitive dependencies.
+2. Build the exact dependency for Android API 28 and iOS 15; do not infer compatibility from desktop builds.
+3. Run the official Noise test vectors on both targets and compare every handshake and transport output byte-for-byte.
+4. Add a Kotlin-to-Swift interoperability test using deterministic test keys and a fixed `Noise_XX_25519_ChaChaPoly_SHA256` suite.
+5. Verify transcript/SAS derivation, peer-key pinning, disconnect/reconnect, malformed packets, replay handling and per-client key isolation.
+6. Review random number generation, zeroization, error paths, nonce handling and secure key storage.
+7. Keep SMS, contacts, caller metadata and commands disabled until an independent security review and physical-device tests pass.
+
+## Current decision and next gate
+
+Snow 0.10.3 is now the leading candidate for a bounded, isolated mobile build-and-vector spike because it has an independent Trail of Bits assessment and a maintained Rust release line. This is not production approval. Its 2024 audit does not cover all later code, and the 2026 advisories show why exact-version review and regression tests remain mandatory. Do not enable private data or wire it into BLE until Android API 28 and iOS 15 builds, official vectors, Kotlin/Swift interoperability and FFI security review pass. The Swift-only/noise-java pair remains a fallback, not the preferred first experiment.
+
+The Noise-C source/build review is complete enough to reject it for this project: it is explicitly a reference implementation and its build selects a wide, conditional set of crypto sources. A minimal manually curated mobile source list would be an unsafe maintenance fork; a full Autotools cross-build on both Apple and Android toolchains would add substantial build-system complexity without resolving the lack of independent audit evidence. Do not spend the next implementation cycle integrating it. Reconsider only a maintained implementation with credible independent review/audit evidence and reproducible target-platform builds. No custom Noise handshake or hand-written cryptographic primitives are permitted.
