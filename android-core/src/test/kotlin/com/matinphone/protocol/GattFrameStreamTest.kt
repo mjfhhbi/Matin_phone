@@ -22,7 +22,10 @@ class GattFrameStreamTest {
         val second = WireFrame(7, 2, byteArrayOf(2, 3))
         val stream = GattFrameStream()
         val decoded = stream.append(FrameCodec.encode(first) + FrameCodec.encode(second))
-        assertEquals(listOf(first, second), decoded.map { WireFrame(it.type, it.sequence, it.payload) })
+        assertEquals(listOf(first.type, second.type), decoded.map { it.type })
+        assertEquals(listOf(first.sequence, second.sequence), decoded.map { it.sequence })
+        org.junit.Assert.assertArrayEquals(first.payload, decoded[0].payload)
+        org.junit.Assert.assertArrayEquals(second.payload, decoded[1].payload)
     }
 
     @Test fun retainsIncompleteFrameUntilMoreBytesArrive() {
