@@ -76,4 +76,6 @@ Chunk boundaries must not change the MPHN frame bytes. Do not create a second fr
 
 ## Current implementation truth
 
-The current prototype is not yet bidirectional over BLE. Android exposes only a readable version characteristic; it has no RX write characteristic, no TX notification characteristic and no stream adapter. The iOS client only reads the version characteristic and has no write/notification path. The current prototype must not be described as supporting iPhone-initiated application data until these paths and their tests are implemented.
+A cross-platform pure stream reassembler now exists in `android-core` and `ios-core`, with tests for every two-part split of a frame, multiple frames in one input chunk, incomplete-frame buffering, malformed headers and reset behavior. It accepts arbitrary byte-stream chunks and emits only complete MPHN frames.
+
+The stream reassembler is not yet connected to CoreBluetooth or Android GATT. The Android prototype still exposes only a readable version characteristic; it has no RX write characteristic or TX notification characteristic. The iOS client still only reads the version characteristic and has no write/notification path. Therefore the prototype must not be described as supporting iPhone-initiated application data until the GATT characteristics, bounded queues, notification subscription, write pacing and physical-device tests are implemented.
