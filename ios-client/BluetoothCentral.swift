@@ -12,8 +12,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     private let serviceUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000001")
     private let versionUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000002")
+    private let supportedProtocolVersion: UInt8 = 1
 
     var canScan: Bool { central?.state == .poweredOn }
+    var isConnected: Bool { connectedPeripheral?.state == .connected }
 
     override init() {
         super.init()
@@ -25,6 +27,11 @@ final class BluetoothCentral: NSObject, ObservableObject {
             status = "Bluetooth آیفون روشن و آماده نیست."
             return
         }
+
+        if let connectedPeripheral {
+            central.cancelPeripheralConnection(connectedPeripheral)
+        }
+        central.stopScan()
         devices.removeAll()
         protocolVersion = nil
         status = "در حال جست‌وجوی Matin Phone Sender…"
@@ -34,10 +41,33 @@ final class BluetoothCentral: NSObject, ObservableObject {
     }
 
     func connect(to peripheral: CBPeripheral) {
+        guard central.state == .poweredOn else {
+            status = "Bluetooth آماده نیست."
+            return
+        }
+        guard connectedPeripheral == nil else {
+            status = "ابتدا اتصال فعلی را قطع کن."
+            return
+        }
         central.stopScan()
         connectedPeripheral = peripheral
+        protocolVersion = nil
         status = "در حال اتصال به گوشی اندرویدی…"
         central.connect(peripheral, options: nil)
+    }
+
+    func disconnect() {
+        guard let connectedPeripheral else { return }
+        status = "در حال قطع اتصال…"
+        central.cancelPeripheralConnection(connectedPeripheral)
+    }
+
+    private func failCurrentConnection(_ message: String) {
+        status = message
+        protocolVersion = nil
+        if let connectedPeripheral {
+            central.cancelPeripheralConnection(connectedPeripheral)
+        }
     }
 }
 
@@ -47,10 +77,13 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         case .poweredOn:
             status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
         case .poweredOff:
+            central.stopScan()
             status = "Bluetooth خاموش است."
         case .unauthorized:
+            central.stopScan()
             status = "دسترسی Bluetooth برای برنامه مجاز نیست."
         case .unsupported:
+            central.stopScan()
             status = "این دستگاه از Bluetooth LE پشتیبانی نمی‌کند."
         case .resetting:
             status = "Bluetooth در حال راه‌اندازی مجدد است."
@@ -73,6 +106,10 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard peripheral.identifier == connectedPeripheral?.identifier else {
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
         status = "اتصال Bluetooth برقرار شد؛ در حال بررسی نسخه پروتکل…"
         peripheral.delegate = self
         peripheral.discoverServices([serviceUUID])
@@ -83,20 +120,31 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         didFailToConnect peripheral: CBPeripheral,
         error: Error?
     ) {
+        guard peripheral.identifier == connectedPeripheral?.identifier else { return }
+        connectedPeripheral = nil
+        protocolVersion = nil
         status = "اتصال برقرار نشد: \(error?.localizedDescription ?? "خطای نامشخص")"
     }
 
-    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+    func centralManager(
+        _ central: CBCentralManager,
+        didDisconnectPeripheral peripheral: CBPeripheral,
+        error: Error?
+    ) {
+        guard peripheral.identifier == connectedPeripheral?.identifier else { return }
+        peripheral.delegate = nil
+        connectedPeripheral = nil
         protocolVersion = nil
-        status = "اتصال قطع شد."
+        status = error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد."
     }
 }
 
 extension BluetoothCentral: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral.identifier == connectedPeripheral?.identifier else { return }
         guard error == nil,
               let service = peripheral.services?.first(where: { $0.uuid == serviceUUID }) else {
-            status = "سرویس Matin Phone پیدا نشد."
+            failCurrentConnection("سرویس Matin Phone پیدا نشد.")
             return
         }
         peripheral.discoverCharacteristics([versionUUID], for: service)
@@ -107,9 +155,11 @@ extension BluetoothCentral: CBPeripheralDelegate {
         didDiscoverCharacteristicsFor service: CBService,
         error: Error?
     ) {
+        guard peripheral.identifier == connectedPeripheral?.identifier else { return }
         guard error == nil,
-              let characteristic = service.characteristics?.first(where: { $0.uuid == versionUUID }) else {
-            status = "مشخصه نسخه پروتکل پیدا نشد."
+              let characteristic = service.characteristics?.first(where: { $0.uuid == versionUUID }),
+              characteristic.properties.contains(.read) else {
+            failCurrentConnection("مشخصه قابل‌خواندن نسخه پروتکل پیدا نشد.")
             return
         }
         peripheral.readValue(for: characteristic)
@@ -120,14 +170,20 @@ extension BluetoothCentral: CBPeripheralDelegate {
         didUpdateValueFor characteristic: CBCharacteristic,
         error: Error?
     ) {
-        guard error == nil,
-              characteristic.uuid == versionUUID,
-              let data = characteristic.value,
-              let firstByte = data.first else {
-            status = "خواندن نسخه پروتکل ناموفق بود."
+        guard peripheral.identifier == connectedPeripheral?.identifier,
+              characteristic.uuid == versionUUID else { return }
+        guard error == nil, let data = characteristic.value, data.count == 1 else {
+            failCurrentConnection("پاسخ نسخه پروتکل نامعتبر است.")
             return
         }
-        protocolVersion = String(firstByte)
+
+        let receivedVersion = data[0]
+        guard receivedVersion == supportedProtocolVersion else {
+            failCurrentConnection("نسخه پروتکل پشتیبانی نمی‌شود: \(receivedVersion)")
+            return
+        }
+
+        protocolVersion = String(receivedVersion)
         status = "اتصال آزمایشی موفق شد. انتقال پیامک و تماس هنوز فعال نیست."
     }
 }
