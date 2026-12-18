@@ -197,7 +197,8 @@ extension BluetoothCentral: CBPeripheralDelegate {
         error: Error?
     ) {
         guard peripheral.identifier == connectedPeripheral?.identifier else { return }
-        guard error == nil,
+        guard service.uuid == serviceUUID,
+              error == nil,
               let characteristic = service.characteristics?.first(where: { $0.uuid == versionUUID }),
               characteristic.properties.contains(.read) else {
             failCurrentConnection("مشخصه قابل‌خواندن نسخه پروتکل پیدا نشد.")
