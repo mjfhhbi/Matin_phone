@@ -1,0 +1,29 @@
+name: iOS Client build
+
+on:
+  push:
+    branches:
+      - main
+      - rewrite/independent-native-core
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ios-client:
+    name: Build iOS Client
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild \
+            -project ios-client/MatinPhoneClient.xcodeproj \
+            -scheme MatinPhoneClient \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
