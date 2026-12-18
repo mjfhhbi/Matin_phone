@@ -213,6 +213,7 @@ extension BluetoothCentral: CBPeripheralDelegate {
         error: Error?
     ) {
         guard peripheral.identifier == connectedPeripheral?.identifier,
+              characteristic.service?.uuid == serviceUUID,
               characteristic.uuid == versionUUID else { return }
         guard error == nil, let data = characteristic.value, data.count == 1 else {
             failCurrentConnection("پاسخ نسخه پروتکل نامعتبر است.")
