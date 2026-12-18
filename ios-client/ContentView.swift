@@ -24,7 +24,14 @@ struct ContentView: View {
                     bluetooth.startScan()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!bluetooth.canScan)
+                .disabled(!bluetooth.canScan || bluetooth.isConnected)
+
+                if bluetooth.isConnected {
+                    Button("قطع اتصال") {
+                        bluetooth.disconnect()
+                    }
+                    .buttonStyle(.bordered)
+                }
 
                 List(bluetooth.devices, id: \.identifier) { device in
                     Button {
@@ -38,6 +45,7 @@ struct ContentView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
+                    .disabled(bluetooth.isConnected)
                 }
                 .listStyle(.plain)
             }
