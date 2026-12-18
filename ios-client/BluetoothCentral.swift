@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import CoreBluetooth
+import UserNotifications
 
 final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var status = "در حال آماده‌سازی Bluetooth…"
@@ -9,6 +10,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     private var central: CBCentralManager!
     private var connectedPeripheral: CBPeripheral?
+    private var intentionalDisconnect = false
 
     private let serviceUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000001")
     private let versionUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000002")
@@ -20,6 +22,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        DisconnectNotification.shared.requestAuthorization()
         central = CBCentralManager(delegate: self, queue: .main)
     }
 
@@ -52,6 +55,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
         central.stopScan()
         connectedPeripheral = peripheral
+        intentionalDisconnect = false
         protocolVersion = nil
         status = "در حال اتصال به گوشی اندرویدی…"
         central.connect(peripheral, options: nil)
@@ -60,6 +64,7 @@ final class BluetoothCentral: NSObject, ObservableObject {
     func disconnect() {
         guard let connectedPeripheral else { return }
         status = "در حال قطع اتصال…"
+        intentionalDisconnect = true
         central.cancelPeripheralConnection(connectedPeripheral)
     }
 
@@ -85,7 +90,12 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
         case .poweredOff:
             central.stopScan()
+            let wasConnected = connectedPeripheral != nil
             clearConnection()
+            if wasConnected && !intentionalDisconnect {
+                DisconnectNotification.shared.notifyDisconnected()
+            }
+            intentionalDisconnect = false
             status = "Bluetooth خاموش است."
         case .unauthorized:
             central.stopScan()
@@ -196,5 +206,42 @@ extension BluetoothCentral: CBPeripheralDelegate {
 
         protocolVersion = String(receivedVersion)
         status = "اتصال آزمایشی موفق شد. انتقال پیامک و تماس هنوز فعال نیست."
+    }
+}
+
+
+private final class DisconnectNotification: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = DisconnectNotification()
+    private let center = UNUserNotificationCenter.current()
+
+    private override init() {
+        super.init()
+        center.delegate = self
+    }
+
+    func requestAuthorization() {
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    func notifyDisconnected() {
+        let content = UNMutableNotificationContent()
+        content.title = "Matin Phone"
+        content.body = "اتصال به گوشی اندرویدی قطع شد."
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        center.add(request)
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .list])
     }
 }
