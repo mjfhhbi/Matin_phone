@@ -80,10 +80,18 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_PERMISSIONS) {
-            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            // Notification permission is optional for starting a connected-device
+            // foreground service. Only denied Bluetooth permissions block startup.
+            val requiredPermissionIndexes = permissions.indices.filter {
+                permissions[it] != Manifest.permission.POST_NOTIFICATIONS
+            }
+            val bluetoothGranted = requiredPermissionIndexes.all { index ->
+                grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+            }
+            if (bluetoothGranted) {
                 startBleService()
             } else {
-                status.text = "برای اجرای سرویس، مجوزهای Bluetooth و اعلان لازم است."
+                status.text = "برای اجرای سرویس، مجوز Bluetooth لازم است."
             }
         }
     }
