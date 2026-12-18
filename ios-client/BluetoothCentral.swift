@@ -76,10 +76,15 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
-    private func clearConnection() {
+    private func clearConnection(notifyIfUnexpected: Bool = false) {
+        let hadConnection = connectedPeripheral != nil
         connectedPeripheral?.delegate = nil
         connectedPeripheral = nil
         protocolVersion = nil
+        if notifyIfUnexpected && hadConnection && !intentionalDisconnect {
+            DisconnectNotification.shared.notifyDisconnected()
+        }
+        intentionalDisconnect = false
     }
 }
 
@@ -90,23 +95,18 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
         case .poweredOff:
             central.stopScan()
-            let wasConnected = connectedPeripheral != nil
-            clearConnection()
-            if wasConnected && !intentionalDisconnect {
-                DisconnectNotification.shared.notifyDisconnected()
-            }
-            intentionalDisconnect = false
+            clearConnection(notifyIfUnexpected: true)
             status = "Bluetooth خاموش است."
         case .unauthorized:
             central.stopScan()
-            clearConnection()
+            clearConnection(notifyIfUnexpected: true)
             status = "دسترسی Bluetooth برای برنامه مجاز نیست."
         case .unsupported:
             central.stopScan()
-            clearConnection()
+            clearConnection(notifyIfUnexpected: true)
             status = "این دستگاه از Bluetooth LE پشتیبانی نمی‌کند."
         case .resetting:
-            clearConnection()
+            clearConnection(notifyIfUnexpected: true)
             status = "Bluetooth در حال راه‌اندازی مجدد است."
         case .unknown:
             status = "وضعیت Bluetooth نامشخص است."
@@ -156,6 +156,11 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         peripheral.delegate = nil
         connectedPeripheral = nil
         protocolVersion = nil
+        let wasIntentional = intentionalDisconnect
+        intentionalDisconnect = false
+        if !wasIntentional {
+            DisconnectNotification.shared.notifyDisconnected()
+        }
         status = error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد."
     }
 }
