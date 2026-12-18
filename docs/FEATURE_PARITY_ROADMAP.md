@@ -4,7 +4,7 @@
 
 Matin Phone is an independent implementation. The user-owned repository `mjfhhbi/EZcall` is retained as a research and compatibility reference only. The fork currently matches upstream `ehsatn/EZcall` exactly at commit `ec57261d825beb30eb2aeb9e9cf207056506c8f6`; it is not a Matin Phone code dependency.
 
-Do not copy the EZcall runtime into the product or make a Git submodule a runtime/build dependency. Implement Matin Phone's own protocol, Android application, iOS application, UI, tests and release pipeline. Review the reference project's public behavior and protocol requirements, while independently designing and testing the implementation.
+Do not copy the EZcall runtime into the product or make a Git submodule a runtime/build dependency. Implement Matin Phone's own protocol, Android application, iOS application, UI, tests and release pipeline.
 
 ## Target devices
 
@@ -17,9 +17,9 @@ Do not copy the EZcall runtime into the product or make a Git submodule a runtim
 
 | Area | Matin Phone target | Priority / constraints |
 |---|---|---|
-| Pairing | QR-based enrollment, explicit pairing window, multiple trusted receivers, revoke/unpair | P0; fresh secret, authenticated handshake, protected key storage |
+| Pairing | BLE enrollment, explicit pairing window, six-digit transcript comparison, multiple trusted receivers, revoke/unpair | P0; standard Noise handshake, protected identity storage |
 | BLE control | Android GATT peripheral and iOS central, chunking, MTU negotiation, reconnect, request IDs, acknowledgements | P0; baseline must work without internet |
-| Security | Ephemeral key agreement, proof of possession, HKDF, authenticated encryption, replay protection, key rotation, permission gating | P0; no private data before mutual authentication |
+| Security | Standard Noise handshake and transport, peer authentication, replay protection, key lifecycle, permission gating | P0; no private data before mutual authentication |
 | SMS inbox | Initial and incremental sync, paginated batches, unread/read state, deduplication, safe resume | P0; Android permissions and OEM provider behavior |
 | SMS send | Compose and send through Android SIM, delivery/result state, SIM selection where supported | P0; send only after explicit Sender opt-in |
 | Contacts | Read-only sync, search, favorites and phone-number normalization | P1; explicit Android and iOS permissions |
@@ -57,7 +57,7 @@ Do not copy the EZcall runtime into the product or make a Git submodule a runtim
 ## Milestones
 
 1. Cross-platform protocol codec and conformance fixtures.
-2. QR pairing, secure handshake, encrypted session and key rotation.
+2. Select and validate a maintained Noise library for Android 9 and iOS 15; implement mutually confirmed pairing, encrypted sessions and key lifecycle.
 3. Android 9 BLE GATT Sender and iOS BLE client.
 4. SMS receive/sync/send and incoming-call event path.
 5. iOS Calls/Messages UI and Android permission/capability negotiation.
@@ -68,4 +68,4 @@ Do not copy the EZcall runtime into the product or make a Git submodule a runtim
 
 ## Current implementation status
 
-The independent repository currently contains the initial Kotlin and Swift framing codecs and basic tests. Framing is not a secure channel. Secure pairing, BLE transports, telephony adapters, UI, and physical-device validation are not complete. Do not distribute the current core as a working phone relay.
+The independent repository currently contains the initial Kotlin and Swift framing codecs and basic tests, plus a BLE discovery/connection scaffold that reads only the protocol version. Framing is not a secure channel. Secure pairing, encrypted sessions, telephony adapters, SMS/call UI, and physical-device validation are not complete. Do not distribute the current APK as a working phone relay.
