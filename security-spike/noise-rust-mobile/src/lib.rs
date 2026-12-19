@@ -63,15 +63,15 @@ impl NoiseHash for SecureSha256 {
         input_key_material: &[u8],
     ) -> (Self::Output, Self::Output, Self::Output) {
         let temp_key = Self::hmac(chaining_key, input_key_material);
-        let out1 = Self::hmac(temp_key.as_slice(), &[&[1u8]]);
+        let out1 = Self::hmac(temp_key.as_slice(), &[1u8]);
         let out2 = Self::hmac_many(temp_key.as_slice(), &[out1.as_slice(), &[2u8]]);
         let out3 = Self::hmac_many(temp_key.as_slice(), &[out2.as_slice(), &[3u8]]);
         (out1, out2, out3)
     }
 }
 
-/// Noise Cipher adapter. The RustCrypto zeroize feature is enabled directly
-/// in Cargo.toml; stored Noise keys are also wrapped in Sensitive.
+/// Noise Cipher adapter. The pinned RustCrypto type zeroizes its key on drop;
+/// stored Noise keys are also wrapped in Sensitive.
 enum SecureChaCha20Poly1305 {}
 
 impl Cipher for SecureChaCha20Poly1305 {
