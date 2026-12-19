@@ -14,23 +14,17 @@ env:
 
 jobs:
   host-tests:
-    name: Noise XX and zeroization-adapter smoke tests
+    name: Noise XX, adapter tests and dependency audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Regenerate dependency lockfile from pinned manifest
-        run: cargo generate-lockfile --manifest-path "$SPIKE_MANIFEST"
-      - run: cargo test --locked --manifest-path "$SPIKE_MANIFEST"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: noise-rust-mobile-generated-cargo-lock
-          path: security-spike/noise-rust-mobile/Cargo.lock
-          if-no-files-found: error
-          retention-days: 1
+      - name: Verify committed dependency lockfile
+        working-directory: security-spike/noise-rust-mobile
+        run: cargo test --locked
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
-      - name: Audit locked dependency graph
+      - name: Audit committed dependency graph
         run: cargo audit --file security-spike/noise-rust-mobile/Cargo.lock
 
   android-arm64:
@@ -56,12 +50,6 @@ jobs:
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TOOLCHAIN/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
           echo "CC_aarch64_linux_android=$TOOLCHAIN/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$TOOLCHAIN/llvm-ar" >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
-        with:
-          name: noise-rust-mobile-generated-cargo-lock
-          path: /tmp/noise-rust-lock
-      - name: Use generated dependency lockfile
-        run: cp /tmp/noise-rust-lock/Cargo.lock security-spike/noise-rust-mobile/Cargo.lock
       - name: Build Android static library
         working-directory: security-spike/noise-rust-mobile
         run: cargo build --locked --release --target aarch64-linux-android
@@ -86,12 +74,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
-      - uses: actions/download-artifact@v4
-        with:
-          name: noise-rust-mobile-generated-cargo-lock
-          path: /tmp/noise-rust-lock
-      - name: Use generated dependency lockfile
-        run: cp /tmp/noise-rust-lock/Cargo.lock security-spike/noise-rust-mobile/Cargo.lock
       - name: Build iOS static library
         run: cargo build --locked --release --manifest-path "$SPIKE_MANIFEST" --target aarch64-apple-ios
       - name: Verify static library
@@ -102,19 +84,3 @@ jobs:
           path: security-spike/noise-rust-mobile/target/aarch64-apple-ios/release/libmatin_phone_noise_rust_mobile_spike.a
           if-no-files-found: error
           retention-days: 7
-
-  refresh-lockfile:
-    name: Regenerate and inspect Cargo lockfile
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Regenerate lockfile from the committed manifest
-        working-directory: security-spike/noise-rust-mobile
-        run: cargo generate-lockfile
-      - name: Emit generated lockfile for review
-        working-directory: security-spike/noise-rust-mobile
-        run: |
-          echo "LOCKFILE_BEGIN"
-          cat Cargo.lock
-          echo "LOCKFILE_END"
