@@ -102,3 +102,19 @@ jobs:
           path: security-spike/noise-rust-mobile/target/aarch64-apple-ios/release/libmatin_phone_noise_rust_mobile_spike.a
           if-no-files-found: error
           retention-days: 7
+
+  refresh-lockfile:
+    name: Regenerate and inspect Cargo lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Regenerate lockfile from the committed manifest
+        working-directory: security-spike/noise-rust-mobile
+        run: cargo generate-lockfile
+      - name: Emit generated lockfile for review
+        working-directory: security-spike/noise-rust-mobile
+        run: |
+          echo "LOCKFILE_BEGIN"
+          cat Cargo.lock
+          echo "LOCKFILE_END"
