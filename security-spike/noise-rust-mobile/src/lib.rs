@@ -3,10 +3,8 @@
 use chacha20poly1305::{
     AeadInPlace, ChaCha20Poly1305 as RustCryptoChaCha20Poly1305, KeyInit, Nonce, Tag,
 };
-use noise_protocol::patterns::noise_xx;
-use noise_protocol::{Cipher, DH, HandshakeStateBuilder, Hash as NoiseHash, U8Array};
+use noise_protocol::{Cipher, Hash as NoiseHash, U8Array};
 use noise_rust_crypto::sensitive::Sensitive;
-use noise_rust_crypto::X25519;
 use sha2::{Digest, Sha256 as Sha256Core};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -55,7 +53,7 @@ impl NoiseHash for SecureSha256 {
 
     fn hkdf(chaining_key: &[u8], input_key_material: &[u8]) -> (Self::Output, Self::Output) {
         let temp_key = Self::hmac(chaining_key, input_key_material);
-        let out1 = Self::hmac(temp_key.as_slice(), &[&[1u8]]);
+        let out1 = Self::hmac(temp_key.as_slice(), &[1u8]);
         let out2 = Self::hmac_many(temp_key.as_slice(), &[out1.as_slice(), &[2u8]]);
         (out1, out2)
     }
@@ -144,6 +142,9 @@ pub extern "C" fn matin_phone_noise_rust_spike_abi_version() -> u32 { 1 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    use noise_protocol::patterns::noise_xx;
+    use noise_protocol::{DH, HandshakeStateBuilder};
+    use noise_rust_crypto::X25519;
 
     #[test]
     fn xx_handshake_binds_prologue_peer_keys_and_transcript() {
