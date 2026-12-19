@@ -13,15 +13,22 @@ env:
   SPIKE_MANIFEST: security-spike/noise-rust-mobile/Cargo.toml
 
 jobs:
-  host-tests:
-    name: Noise XX, adapter tests and dependency audit
+  protocol-tests:
+    name: Noise XX and zeroization-adapter tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Verify committed dependency lockfile
+      - name: Verify committed dependency lockfile and run tests
         working-directory: security-spike/noise-rust-mobile
         run: cargo test --locked
+
+  dependency-audit:
+    name: Dependency security audit (raw RustSec result)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
       - name: Audit committed dependency graph
@@ -29,7 +36,7 @@ jobs:
 
   android-arm64:
     name: Android arm64 API 28 static library
-    needs: host-tests
+    needs: protocol-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +72,7 @@ jobs:
 
   ios-arm64:
     name: iOS arm64 iOS 15 static library
-    needs: host-tests
+    needs: protocol-tests
     runs-on: macos-15
     env:
       IPHONEOS_DEPLOYMENT_TARGET: "15.0"
