@@ -1,9 +1,12 @@
 //! Isolated Noise-Rust compatibility spike; not a production crypto adapter.
 
+use chacha20poly1305::{
+    AeadInPlace, ChaCha20Poly1305 as RustCryptoChaCha20Poly1305, KeyInit, Nonce, Tag,
+};
 use noise_protocol::patterns::noise_xx;
-use noise_protocol::{DH, HandshakeStateBuilder, Hash as NoiseHash};
+use noise_protocol::{Cipher, DH, HandshakeStateBuilder, Hash as NoiseHash, U8Array};
 use noise_rust_crypto::sensitive::Sensitive;
-use noise_rust_crypto::{ChaCha20Poly1305, X25519};
+use noise_rust_crypto::X25519;
 use sha2::{Digest, Sha256 as Sha256Core};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -11,21 +14,17 @@ const PROLOGUE: &[u8] = b"MatinPhone/MPHN/Noise_XX/v1";
 const MESSAGE: &[u8] = b"Matin Phone Noise-Rust mobile spike";
 const REPLY: &[u8] = b"reverse direction verified";
 
-/// SHA-256 provider whose Noise outputs and hasher state are zeroized on drop.
+/// SHA-256 provider with zeroized state, outputs, HMAC pads and HKDF temporaries.
 #[derive(Clone, Default)]
 struct SecureSha256(Sha256Core);
 
 impl NoiseHash for SecureSha256 {
-    fn name() -> &'static str {
-        "SHA256"
-    }
+    fn name() -> &'static str { "SHA256" }
 
     type Block = [u8; 64];
     type Output = Sensitive<[u8; 32]>;
 
-    fn input(&mut self, data: &[u8]) {
-        self.0.update(data);
-    }
+    fn input(&mut self, data: &[u8]) { self.0.update(data); }
 
     fn result(&mut self) -> Self::Output {
         let mut digest = self.0.finalize_reset();
@@ -35,12 +34,112 @@ impl NoiseHash for SecureSha256 {
         digest_bytes.zeroize();
         Sensitive::from(Zeroizing::new(output))
     }
+
+    fn hmac_many(key: &[u8], data: &[&[u8]]) -> Self::Output {
+        assert!(key.len() <= Self::block_len());
+        let mut ipad = Zeroizing::new([0x36u8; 64]);
+        let mut opad = Zeroizing::new([0x5cu8; 64]);
+        for (i, byte) in key.iter().enumerate() {
+            ipad[i] ^= byte;
+            opad[i] ^= byte;
+        }
+        let mut hasher = Self::default();
+        hasher.input(&ipad[..]);
+        for part in data { hasher.input(part); }
+        let inner = hasher.result();
+        hasher.reset();
+        hasher.input(&opad[..]);
+        hasher.input(inner.as_slice());
+        hasher.result()
+    }
+
+    fn hkdf(chaining_key: &[u8], input_key_material: &[u8]) -> (Self::Output, Self::Output) {
+        let temp_key = Self::hmac(chaining_key, input_key_material);
+        let out1 = Self::hmac(temp_key.as_slice(), &[&[1u8]]);
+        let out2 = Self::hmac_many(temp_key.as_slice(), &[out1.as_slice(), &[2u8]]);
+        (out1, out2)
+    }
+
+    fn hkdf3(
+        chaining_key: &[u8],
+        input_key_material: &[u8],
+    ) -> (Self::Output, Self::Output, Self::Output) {
+        let temp_key = Self::hmac(chaining_key, input_key_material);
+        let out1 = Self::hmac(temp_key.as_slice(), &[&[1u8]]);
+        let out2 = Self::hmac_many(temp_key.as_slice(), &[out1.as_slice(), &[2u8]]);
+        let out3 = Self::hmac_many(temp_key.as_slice(), &[out2.as_slice(), &[3u8]]);
+        (out1, out2, out3)
+    }
+}
+
+/// Noise Cipher adapter. The RustCrypto zeroize feature is enabled directly
+/// in Cargo.toml; stored Noise keys are also wrapped in Sensitive.
+enum SecureChaCha20Poly1305 {}
+
+impl Cipher for SecureChaCha20Poly1305 {
+    fn name() -> &'static str { "ChaChaPoly" }
+    type Key = Sensitive<[u8; 32]>;
+
+    fn encrypt(key: &Self::Key, nonce: u64, ad: &[u8], plaintext: &[u8], out: &mut [u8]) {
+        assert_eq!(plaintext.len().checked_add(16), Some(out.len()));
+        let mut full_nonce = [0u8; 12];
+        full_nonce[4..].copy_from_slice(&nonce.to_le_bytes());
+        let (body, tag_out) = out.split_at_mut(plaintext.len());
+        body.copy_from_slice(plaintext);
+        let cipher = RustCryptoChaCha20Poly1305::new(&(**key).into());
+        let tag = cipher.encrypt_in_place_detached(Nonce::from_slice(&full_nonce), ad, body).unwrap();
+        tag_out.copy_from_slice(tag.as_slice());
+    }
+
+    fn encrypt_in_place(
+        key: &Self::Key, nonce: u64, ad: &[u8], in_out: &mut [u8], plaintext_len: usize,
+    ) -> usize {
+        assert!(plaintext_len.checked_add(16).is_some_and(|n| n <= in_out.len()));
+        let mut full_nonce = [0u8; 12];
+        full_nonce[4..].copy_from_slice(&nonce.to_le_bytes());
+        let (body, tag_out) = in_out[..plaintext_len + 16].split_at_mut(plaintext_len);
+        let cipher = RustCryptoChaCha20Poly1305::new(&(**key).into());
+        let tag = cipher.encrypt_in_place_detached(Nonce::from_slice(&full_nonce), ad, body).unwrap();
+        tag_out.copy_from_slice(tag.as_slice());
+        plaintext_len + 16
+    }
+
+    fn decrypt(
+        key: &Self::Key, nonce: u64, ad: &[u8], ciphertext: &[u8], out: &mut [u8],
+    ) -> Result<(), ()> {
+        if ciphertext.len().checked_sub(16) != Some(out.len()) { return Err(()); }
+        let mut full_nonce = [0u8; 12];
+        full_nonce[4..].copy_from_slice(&nonce.to_le_bytes());
+        out.copy_from_slice(&ciphertext[..out.len()]);
+        let cipher = RustCryptoChaCha20Poly1305::new(&(**key).into());
+        cipher.decrypt_in_place_detached(
+            Nonce::from_slice(&full_nonce), ad, out, Tag::from_slice(&ciphertext[out.len()..]),
+        ).map_err(|_| ())
+    }
+
+    fn decrypt_in_place(
+        key: &Self::Key, nonce: u64, ad: &[u8], in_out: &mut [u8], ciphertext_len: usize,
+    ) -> Result<usize, ()> {
+        if ciphertext_len > in_out.len() || ciphertext_len < 16 { return Err(()); }
+        let mut full_nonce = [0u8; 12];
+        full_nonce[4..].copy_from_slice(&nonce.to_le_bytes());
+        let (body, tag) = in_out[..ciphertext_len].split_at_mut(ciphertext_len - 16);
+        let cipher = RustCryptoChaCha20Poly1305::new(&(**key).into());
+        cipher.decrypt_in_place_detached(
+            Nonce::from_slice(&full_nonce), ad, body, Tag::from_slice(tag),
+        ).map_err(|_| ())?;
+        Ok(body.len())
+    }
+
+    fn rekey(key: &Self::Key) -> Self::Key {
+        let mut material = Zeroizing::new([0u8; 48]);
+        Self::encrypt(key, u64::MAX, &[], &[0u8; 32], &mut *material);
+        Self::Key::from_slice(&material[..32])
+    }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn matin_phone_noise_rust_spike_abi_version() -> u32 {
-    1
-}
+pub extern "C" fn matin_phone_noise_rust_spike_abi_version() -> u32 { 1 }
 
 #[cfg(test)]
 mod tests {
@@ -54,29 +153,21 @@ mod tests {
         let responder_public = X25519::pubkey(&responder_static);
 
         let mut initiator_builder = HandshakeStateBuilder::<X25519>::new();
-        initiator_builder
-            .set_is_initiator(true)
-            .set_pattern(noise_xx())
-            .set_prologue(PROLOGUE)
-            .set_s(initiator_static);
+        initiator_builder.set_is_initiator(true).set_pattern(noise_xx())
+            .set_prologue(PROLOGUE).set_s(initiator_static);
         let mut initiator =
-            initiator_builder.build_handshake_state::<ChaCha20Poly1305, SecureSha256>();
+            initiator_builder.build_handshake_state::<SecureChaCha20Poly1305, SecureSha256>();
 
         let mut responder_builder = HandshakeStateBuilder::<X25519>::new();
-        responder_builder
-            .set_is_initiator(false)
-            .set_pattern(noise_xx())
-            .set_prologue(PROLOGUE)
-            .set_s(responder_static);
+        responder_builder.set_is_initiator(false).set_pattern(noise_xx())
+            .set_prologue(PROLOGUE).set_s(responder_static);
         let mut responder =
-            responder_builder.build_handshake_state::<ChaCha20Poly1305, SecureSha256>();
+            responder_builder.build_handshake_state::<SecureChaCha20Poly1305, SecureSha256>();
 
         let message1 = initiator.write_message_vec(&[]).unwrap();
         assert!(responder.read_message_vec(&message1).unwrap().is_empty());
-
         let message2 = responder.write_message_vec(&[]).unwrap();
         assert!(initiator.read_message_vec(&message2).unwrap().is_empty());
-
         let message3 = initiator.write_message_vec(&[]).unwrap();
         assert!(responder.read_message_vec(&message3).unwrap().is_empty());
 
@@ -86,8 +177,6 @@ mod tests {
         assert_eq!(initiator.get_rs(), Some(responder_public));
         assert_eq!(responder.get_rs(), Some(initiator_public));
 
-        // get_ciphers clones the transport keys; drop handshake states immediately
-        // so their copies of the sensitive state are zeroized.
         let (mut initiator_send, mut initiator_receive) = initiator.get_ciphers();
         let (mut responder_receive, mut responder_send) = responder.get_ciphers();
         drop(initiator);
@@ -96,12 +185,9 @@ mod tests {
         let ciphertext = initiator_send.encrypt_vec(MESSAGE);
         let mut tampered = ciphertext.clone();
         let last = tampered.len() - 1;
-        tampered[last] ^= 0x01;
-
-        // Authentication failure must not advance the receive nonce.
+        tampered[last] ^= 1;
         assert!(responder_receive.decrypt_vec(&tampered).is_err());
         assert_eq!(responder_receive.decrypt_vec(&ciphertext).unwrap(), MESSAGE);
-
         let reply = responder_send.encrypt_vec(REPLY);
         assert_eq!(initiator_receive.decrypt_vec(&reply).unwrap(), REPLY);
     }
