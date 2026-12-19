@@ -44,7 +44,12 @@ A manual read of the pinned upstream sources found additional zeroization blocke
 
 - In `noise-protocol/src/traits.rs`, the default `Hash::hmac_many` creates `ipad` and `opad` block buffers derived from the HMAC key and does not explicitly zeroize those buffers before return.
 - The default `Cipher::rekey` creates a 48-byte stack buffer named `k1`; the upstream source itself marks this with `XXX: k1 is not zeroed.`
-- The pinned `noise-rust-crypto` manifest enables `use-chacha20poly1305` but does not enable the RustCrypto `chacha20poly1305/zeroize` feature. In the locked `chacha20poly1305 0.10.1` release, `ZeroizeOnDrop` for the cipher object is conditional on that feature. The temporary cipher object constructed by `ChaCha20Poly1305::new` therefore does not have the crate's opt-in zeroization guarantee in this build.
+- The exact locked `chacha20poly1305 0.10.1` source has an unconditional `Drop` implementation that zeroizes its stored 32-byte key. The temporary AEAD object constructed by `ChaCha20Poly1305::new` therefore does have key-erasure behavior on drop; this item is not a blocker for the pinned version. The local adapter retains a direct dependency pin so its exact implementation remains visible and reviewable.
 - The upstream handshake and cipher-state types implement `Clone`, which can create additional copies of sensitive state. Production code must avoid cloning these states and must explicitly bound ownership and drop order.
 
 The first two findings are concrete source-level gaps in the pinned protocol crate. Wrapping X25519 keys, DH outputs, hash outputs, and stored cipher keys in `Sensitive` does not resolve these temporary-buffer gaps. Do not integrate this dependency into the product or carry private user data with it until the gaps are fixed in a reviewed maintained fork (or an alternative implementation is selected), tests verify zeroization-sensitive paths, and an independent cryptographic review is completed. The passing Android/iOS builds establish compilation compatibility only, not key-erasure security.
+
+
+## Follow-up adapter hardening (2026-12-20)
+
+The isolated adapter now overrides Noise's default HMAC/HKDF helpers so HMAC ipad/opad buffers use `Zeroizing`, HKDF intermediate outputs use the `Sensitive` wrapper, and the Noise cipher adapter overrides `rekey` so its 48-byte temporary buffer is zeroized. It also uses the pinned RustCrypto ChaCha20-Poly1305 implementation directly; the locked 0.10.1 source confirms its cipher object's `Drop` zeroizes the stored key. These changes are experimental until the latest commit passes host tests and both mobile target builds, and still require independent review.
