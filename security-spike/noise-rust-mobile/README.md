@@ -36,3 +36,15 @@ This spike uses the upstream `noise-rust-crypto::X25519` implementation only, no
 The raw `cargo audit` command still reports the advisory because it evaluates the crate/version without understanding the exact target architecture, compiler channel, or X25519-only call path. The CI audit job intentionally remains visible and failing rather than hiding or blanket-ignoring the advisory. Treat this as a documented, target-scoped non-applicability assessment—not as a patched dependency and not as a general clearance for x86_64/nightly builds. Reassess if the crypto profile, compiler channel, target architecture, or upstream dependency versions change.
 
 The lockfile is now committed and all spike builds use `--locked`; dependency resolution can no longer silently drift between CI jobs. This still does not replace an independent security audit of Noise-Rust, its adapter, the SHA-256 provider, or the FFI boundary.
+
+
+## Source-level security review (2026-12-20)
+
+A manual read of the pinned upstream sources found additional zeroization blockers that are not covered by the smoke tests:
+
+- In `noise-protocol/src/traits.rs`, the default `Hash::hmac_many` creates `ipad` and `opad` block buffers derived from the HMAC key and does not explicitly zeroize those buffers before return.
+- The default `Cipher::rekey` creates a 48-byte stack buffer named `k1`; the upstream source itself marks this with `XXX: k1 is not zeroed.`
+- The ChaCha20-Poly1305 implementation constructs a temporary RustCrypto cipher object from the sensitive key. Its internal key-schedule lifetime and zeroization behavior has not yet been verified against the exact locked crate source.
+- The upstream handshake and cipher-state types implement `Clone`, which can create additional copies of sensitive state. Production code must avoid cloning these states and must explicitly bound ownership and drop order.
+
+The first two findings are concrete source-level gaps in the pinned protocol crate. Wrapping X25519 keys, DH outputs, hash outputs, and stored cipher keys in `Sensitive` does not resolve these temporary-buffer gaps. Do not integrate this dependency into the product or carry private user data with it until the gaps are fixed in a reviewed maintained fork (or an alternative implementation is selected), tests verify zeroization-sensitive paths, and an independent cryptographic review is completed. The passing Android/iOS builds establish compilation compatibility only, not key-erasure security.
