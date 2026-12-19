@@ -218,7 +218,6 @@ name = "noise-rust-crypto"
 version = "0.6.2"
 source = "git+https://github.com/blckngm/noise-rust?rev=ffb4de5b752c88256ea31c118c0c4af5269093fc#ffb4de5b752c88256ea31c118c0c4af5269093fc"
 dependencies = [
- "chacha20poly1305",
  "noise-protocol",
  "x25519-dalek",
  "zeroize",
