@@ -197,4 +197,27 @@ mod tests {
     fn exported_abi_version_is_stable() {
         assert_eq!(matin_phone_noise_rust_spike_abi_version(), 1);
     }
+    #[test]
+    fn hmac_sha256_matches_rfc4231_case_one() {
+        let result = SecureSha256::hmac(&[0x0b; 20], b"Hi There");
+        assert_eq!(result.as_slice(), &[
+            0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53,
+            0x5c, 0xa8, 0xaf, 0xce, 0xaf, 0x0b, 0xf1, 0x2b,
+            0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83, 0x3d, 0xa7,
+            0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7,
+        ]);
+    }
+
+    #[test]
+    fn custom_rekey_preserves_chacha_transport_operation() {
+        let original = Sensitive::from(Zeroizing::new([0x42u8; 32]));
+        let rekeyed = SecureChaCha20Poly1305::rekey(&original);
+        let plaintext = b"ok";
+        let mut ciphertext = [0u8; 18];
+        SecureChaCha20Poly1305::encrypt(&rekeyed, 0, &[], plaintext, &mut ciphertext);
+        let mut recovered = [0u8; 2];
+        SecureChaCha20Poly1305::decrypt(&rekeyed, 0, &[], &ciphertext, &mut recovered).unwrap();
+        assert_eq!(&recovered, plaintext);
+    }
+
 }
