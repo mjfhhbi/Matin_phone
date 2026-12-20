@@ -204,17 +204,6 @@ mod tests {
         }).collect()
     }
 
-    fn decode_hex(input: &str) -> Vec<u8> {
-        input.as_bytes().chunks_exact(2).map(|pair| {
-            let digit = |b: u8| match b {
-                b'0'..=b'9' => b - b'0',
-                b'a'..=b'f' => b - b'a' + 10,
-                _ => panic!("invalid lowercase hex"),
-            };
-            (digit(pair[0]) << 4) | digit(pair[1])
-        }).collect()
-    }
-
     #[test]
     fn official_cacophony_noise_xx_25519_chachapoly_sha256_vector() {
         // Official Noise test vector from the pinned upstream Cacophony suite.
