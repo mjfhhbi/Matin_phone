@@ -279,7 +279,7 @@ mod tests {
         for index in 3..6 {
             let payload = decode_hex(payloads[index]);
             let expected = decode_hex(ciphertexts[index]);
-            if index % 2 == 1 {
+            if index % 2 == 0 {
                 let ciphertext = init_send.encrypt_vec(&payload);
                 assert_eq!(ciphertext, expected, "official transport message {index}");
                 assert_eq!(resp_receive.decrypt_vec(&ciphertext).unwrap(), payload);
