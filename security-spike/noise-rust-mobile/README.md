@@ -70,3 +70,15 @@ The SHA-256 backend source at the pinned `sha2 0.11.0` tag was also inspected: i
 **FFI status:** this spike currently exports only an ABI-version probe. It does not yet expose a reviewed C ABI for handshake/session creation, message processing, transport encryption/decryption, cancellation, or destruction. Therefore the static-library build is a compile-compatibility result only; there is no mobile-callable cryptographic session API and no Android/iOS application integration.
 
 **Decision:** keep this isolated. Do not merge it into the product branch, use it for customer/SMS content, or describe it as production-ready. Remaining work includes a reviewed ownership-safe FFI, memory-lifecycle tests, interoperability tests against an independent implementation, complete dependency review, and independent cryptographic review.
+
+
+## Additional API and secret-lifetime review (2026-12-20)
+
+A follow-up inspection of the pinned upstream source and the exact locked feature graph found further constraints for any future FFI/session wrapper:
+
+- The selected `use-x25519` feature enables `x25519-dalek/static_secrets`, `x25519-dalek/zeroize`, and `getrandom`. The locked graph resolves `x25519-dalek 2.0.1`; the `StaticSecret` temporaries constructed by the upstream `X25519::pubkey` and `X25519::dh` implementations therefore use the crate's zeroization-enabled static-secret type. This is positive source/configuration evidence, not proof against compiler-created copies or all platform memory behavior.
+- The protocol API exposes `Clone` implementations for `HandshakeState` and `CipherState`. `HandshakeState::clone` copies local static/ephemeral private keys, symmetric state and PSK storage; `CipherState::clone` copies the cipher key and nonce. A production wrapper must not expose or invoke these clone paths.
+- Convenience APIs such as `read_message_vec` return plaintext in an ordinary `Vec<u8>`. The current vector tests use this convenience API, but a production boundary must not allow decrypted SMS or other private payloads to remain in ordinary heap allocations. Use bounded caller-owned buffers with explicit zeroizing ownership, and ensure error paths clear partially decrypted output.
+- The upstream state-machine methods document panic conditions for invalid sequencing, buffer sizing and nonce exhaustion. A C ABI must validate all lengths and state transitions before calling them, catch no unwinding across FFI, and convert every failure into stable error codes. The present spike has no such wrapper.
+
+These observations add constraints; they do not resolve the earlier zeroization blockers or justify implementing an FFI yet. Keep the spike isolated pending a maintained/reviewed protocol implementation, a bounded zeroizing session API, negative/error-path tests, independent interoperability, complete dependency review and independent cryptographic review.
