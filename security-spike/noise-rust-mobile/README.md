@@ -53,3 +53,20 @@ The first two findings are concrete source-level gaps in the pinned protocol cra
 ## Follow-up adapter hardening (2026-12-20)
 
 The isolated adapter now overrides Noise's default HMAC/HKDF helpers so HMAC ipad/opad buffers use `Zeroizing`, HKDF intermediate outputs use the `Sensitive` wrapper, and the Noise cipher adapter overrides `rekey` so its 48-byte temporary buffer is zeroized. It also uses the pinned RustCrypto ChaCha20-Poly1305 implementation directly; the locked 0.10.1 source confirms its cipher object's `Drop` zeroizes the stored key. These changes are experimental until the latest commit passes host tests and both mobile target builds, and still require independent review.
+
+
+## Latest validation snapshot
+
+Commit `b550597c9df6586c872560c3ebb722dedfad1cd3` (workflow run `50678717668`):
+
+- Host protocol and adapter tests: **passed**.
+- Official Cacophony Noise_XX_25519_ChaChaPoly_SHA256 vector test: included in the passing host test job.
+- Android arm64 / API 28 static-library build: **passed**.
+- iOS arm64 / iOS 15 static-library build: **passed**.
+- Raw `cargo audit`: **failed**, reporting `RUSTSEC-2026-0620` for `curve25519-dalek 4.1.3`. The target-scoped AVX-512 non-applicability assessment remains documented above; the audit is intentionally not suppressed.
+
+The SHA-256 backend source at the pinned `sha2 0.11.0` tag was also inspected: its SHA-256 core implements `Drop` and zeroizes the internal chaining state and block count when the `zeroize` feature is enabled. This supports the selected hasher-state cleanup claim, but does not prove every transient buffer or compiler-generated copy is erased.
+
+**FFI status:** this spike currently exports only an ABI-version probe. It does not yet expose a reviewed C ABI for handshake/session creation, message processing, transport encryption/decryption, cancellation, or destruction. Therefore the static-library build is a compile-compatibility result only; there is no mobile-callable cryptographic session API and no Android/iOS application integration.
+
+**Decision:** keep this isolated. Do not merge it into the product branch, use it for customer/SMS content, or describe it as production-ready. Remaining work includes a reviewed ownership-safe FFI, memory-lifecycle tests, interoperability tests against an independent implementation, complete dependency review, and independent cryptographic review.
