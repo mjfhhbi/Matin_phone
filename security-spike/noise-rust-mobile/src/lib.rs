@@ -204,6 +204,17 @@ mod tests {
         }).collect()
     }
 
+    fn decode_hex(input: &str) -> Vec<u8> {
+        input.as_bytes().chunks_exact(2).map(|pair| {
+            let digit = |b: u8| match b {
+                b'0'..=b'9' => b - b'0',
+                b'a'..=b'f' => b - b'a' + 10,
+                _ => panic!("invalid lowercase hex"),
+            };
+            (digit(pair[0]) << 4) | digit(pair[1])
+        }).collect()
+    }
+
     #[test]
     fn official_cacophony_noise_xx_25519_chachapoly_sha256_vector() {
         // Official Noise test vector from the pinned upstream Cacophony suite.
@@ -226,20 +237,20 @@ mod tests {
         let mut responder = rb.build_handshake_state::<SecureChaCha20Poly1305, SecureSha256>();
 
         let payloads = [
-            "",
-            "",
-            "",
             "4c756477696720766f6e204d69736573",
             "4d757272617920526f746862617264",
             "462e20412e20486179656b",
+            "4361726c204d656e676572",
+            "4a65616e2d426170746973746520536179",
+            "457567656e2042f6686d20766f6e2042617765726b",
         ];
         let ciphertexts = [
-            "893e28b9dc6ca8d611ab664754b8ceb7bac5117349a4439a6b0569da977c464a",
-            "bbdb4cdbd309f1a1f2e1456967fe288cadd6f712d65dc7b7793d5e63da6b375b",
             "ca35def5ae56cec33dc2036731ab14896bc4c75dbb07a61f879f8e3afa4c79444c756477696720766f6e204d69736573",
             "95ebc60d2b1fa672c1f46a8aa265ef51bfe38e7ccb39ec5be34069f14480884381cbad1f276e038c48378ffce2b65285e08d6b68aaa3629a5a8639392490e5b9bd5269c2f1e4f488ed8831161f19b7815528f8982ffe09be9b5c412f8a0db50f8814c7194e83f23dbd8d162c9326ad",
             "c7195ffacac1307ff99046f219750fc47693e23c3cb08b89c2af808b444850a80ae475b9df0f169ae80a89be0865b57f58c9fea0d4ec82a286427402f113e4b6ae769a1d95941d49b25030",
             "96763ed773f8e47bb3712f0e29b3060ffc956ffc146cee53d5e1df",
+            "3e40f15f6f3a46ae446b253bf8b1d9ffb6ed9b174d272328ff91a7e2e5c79c07f5",
+            "eb3f3515110702e047a6c9da4478b6ead94873c11c0f2d710ddb3f09fce024b3a58502ae3f",
         ];
 
         for index in 0..3 {
