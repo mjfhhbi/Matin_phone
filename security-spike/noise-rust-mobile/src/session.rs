@@ -1,7 +1,7 @@
 //! Bounded, single-owner Rust session facade for the isolated Noise spike.
 //! Not exported through C ABI and not approved for production use.
 
-use noise_protocol::{patterns::noise_xx, CipherState, HandshakeState, HandshakeStateBuilder};
+use noise_protocol::{patterns::noise_xx, CipherState, DH, HandshakeState, HandshakeStateBuilder};
 use zeroize::Zeroize;
 
 use crate::{SecureChaCha20Poly1305, SecureSha256, SecureX25519};
