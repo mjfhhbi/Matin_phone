@@ -75,9 +75,9 @@ impl DH for SecureX25519 {
     }
 }
 
-const PROLOGUE: &[u8] = b"MatinPhone/MPHN/Noise_XX/v1";
-const MESSAGE: &[u8] = b"Matin Phone Noise-Rust mobile spike";
-const REPLY: &[u8] = b"reverse direction verified";
+#[cfg(test)]\nconst PROLOGUE: &[u8] = b"MatinPhone/MPHN/Noise_XX/v1";
+#[cfg(test)]\nconst MESSAGE: &[u8] = b"Matin Phone Noise-Rust mobile spike";
+#[cfg(test)]\nconst REPLY: &[u8] = b"reverse direction verified";
 
 /// SHA-256 provider with zeroized state, outputs, HMAC pads and HKDF temporaries.
 #[derive(Clone, Default)]
