@@ -97,3 +97,12 @@ These observations add constraints; they do not resolve the earlier zeroization 
 Latest source commit containing the explicit transient-byte cleanup: `9ae195082bf633ed9b093ce7689a0d011bdbc8f1`. Workflow/tooling updates and the committed lockfile follow on the same isolated research branch. On the subsequent CI run, host tests and raw RustSec audit passed; Android and iOS target jobs are being re-run against the committed lockfile. Do not treat this as production approval: the C ABI still exposes only the ABI-version probe, no app session lifecycle exists, and independent cryptographic review/interoperability and memory-lifecycle testing remain mandatory.
 
 **Decision remains unchanged:** keep this spike isolated; do not merge it into the product branch or use it for real SMS/customer content.
+
+
+## Bounded Rust-only session facade (2026-12-21)
+
+The isolated spike now contains `src/session.rs`, a non-FFI, single-owner Rust facade for the Noise XX handshake and transport phase. It uses caller-owned bounded buffers (64 KiB maximum plaintext), does not expose the upstream Vec-returning plaintext helpers, rejects wrong-phase/wrong-turn/oversized operations, clears caller output buffers on handshake-read and transport-decrypt errors, and drops session state on handshake failure or idempotent cancellation. Transport authentication failures clear output and do not advance the receive nonce.
+
+The facade is deliberately not exported through the C ABI. Its state-machine safety depends on validating all sequencing and lengths before calling the pinned upstream methods, which have documented panic conditions. The session tests cover a full three-message handshake, bidirectional transport, too-small buffers, tampered transport authentication and retry behavior, malformed handshake fail-closed behavior, and repeated cancellation.
+
+The mobile build jobs now consume the committed lockfile directly with `--locked`; they no longer regenerate dependency resolution independently. A successful host test run and target builds remain required before treating this facade as validated. This is still an engineering spike only: no app integration, no device interoperability, no production cryptographic approval, and no reviewed C ABI.
