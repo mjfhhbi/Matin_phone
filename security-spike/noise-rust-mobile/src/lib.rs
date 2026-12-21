@@ -1,3 +1,5 @@
+pub mod session;
+
 //! Isolated Noise-Rust compatibility spike; not a production crypto adapter.
 
 use chacha20poly1305::{
