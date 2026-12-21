@@ -82,3 +82,18 @@ A follow-up inspection of the pinned upstream source and the exact locked featur
 - The upstream state-machine methods document panic conditions for invalid sequencing, buffer sizing and nonce exhaustion. A C ABI must validate all lengths and state transitions before calling them, catch no unwinding across FFI, and convert every failure into stable error codes. The present spike has no such wrapper.
 
 These observations add constraints; they do not resolve the earlier zeroization blockers or justify implementing an FFI yet. Keep the spike isolated pending a maintained/reviewed protocol implementation, a bounded zeroizing session API, negative/error-path tests, independent interoperability, complete dependency review and independent cryptographic review.
+
+
+## Updated dependency and validation decision (2026-12-21)
+
+**This section supersedes the earlier snapshot above where it describes the X25519 dependency, RustSec result, and lockfile status.**
+
+- The spike no longer depends on the upstream `noise-rust-crypto` X25519 provider. It now implements a local `SecureX25519` provider against `x25519-dalek 3.0.0`, with `static_secrets`, `getrandom`, and `zeroize` enabled. The resolved graph uses `curve25519-dalek 5.1.0`, which includes the fix for the AVX-512 issue reported in `RUSTSEC-2026-0620`.
+- The current lockfile is committed and pins the new graph (39 packages). CI uses `--locked` for host tests, dependency audit, Android and iOS builds. The resolved lockfile is also uploaded as a short-lived CI artifact for review.
+- The previous audit failure was caused by the old `x25519-dalek 2.0.1` -> `curve25519-dalek 4.1.3` dependency chain. That chain has been removed from the spike. On the current 39-package graph, raw `cargo audit` completed successfully; no advisory was reported.
+- The local X25519 provider wraps persistent keys and shared-secret output in `Sensitive`/ `Zeroizing`, uses `StaticSecret` with its zeroize feature, and explicitly zeroizes transient copied key/shared-secret byte arrays after constructing the zeroizing secret objects. This is source-level mitigation, not a proof that compiler-generated copies or all platform memory are erased.
+- The existing Noise HMAC/HKDF and rekey overrides remain in place. The upstream protocol crate's cloneability and ordinary-Vec plaintext convenience APIs remain unresolved constraints. The tests still use Vec-returning helpers; a production session boundary must instead use bounded caller-owned buffers with explicit zeroizing ownership and error-path clearing.
+
+Latest source commit containing the explicit transient-byte cleanup: `9ae195082bf633ed9b093ce7689a0d011bdbc8f1`. Workflow/tooling updates and the committed lockfile follow on the same isolated research branch. On the subsequent CI run, host tests and raw RustSec audit passed; Android and iOS target jobs are being re-run against the committed lockfile. Do not treat this as production approval: the C ABI still exposes only the ABI-version probe, no app session lifecycle exists, and independent cryptographic review/interoperability and memory-lifecycle testing remain mandatory.
+
+**Decision remains unchanged:** keep this spike isolated; do not merge it into the product branch or use it for real SMS/customer content.
