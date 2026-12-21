@@ -268,6 +268,55 @@ mod tests {
         assert_eq!(session.write_handshake(&[], &mut out), Err(SessionError::Closed));
     }
 
+
+    #[test]
+    fn read_buffer_too_small_can_retry_without_advancing_handshake() {
+        let mut initiator = NoiseSession::new(true);
+        let mut responder = NoiseSession::new(false);
+        let mut message = [0u8; 128];
+        let n = initiator.write_handshake(b"hi", &mut message).unwrap();
+
+        let mut tiny = [0xa5u8; 1];
+        assert_eq!(responder.read_handshake(&message[..n], &mut tiny), Err(SessionError::BufferTooSmall));
+        assert_eq!(tiny, [0u8; 1]);
+
+        let mut enough = [0xa5u8; 2];
+        let written = responder.read_handshake(&message[..n], &mut enough).unwrap();
+        assert_eq!(written, 2);
+        assert_eq!(&enough[..written], b"hi");
+    }
+
+    #[test]
+    fn cancel_after_establishment_closes_transport_operations() {
+        let mut initiator = NoiseSession::new(true);
+        let mut responder = NoiseSession::new(false);
+        exchange_handshake(&mut initiator, &mut responder);
+        initiator.cancel();
+
+        let mut ciphertext = [0u8; 32];
+        assert_eq!(initiator.encrypt(b"x", &mut ciphertext[..17]), Err(SessionError::Closed));
+        let mut plaintext = [0xa5u8; 1];
+        assert_eq!(initiator.decrypt(&[0u8; 17], &mut plaintext), Err(SessionError::Closed));
+        assert_eq!(plaintext, [0u8; 1]);
+        assert!(initiator.is_closed());
+        assert!(responder.is_established());
+    }
+
+    #[test]
+    fn synchronized_rekey_keeps_transport_interoperable() {
+        let mut initiator = NoiseSession::new(true);
+        let mut responder = NoiseSession::new(false);
+        exchange_handshake(&mut initiator, &mut responder);
+        initiator.send.as_mut().unwrap().rekey();
+        responder.receive.as_mut().unwrap().rekey();
+
+        let mut ciphertext = [0u8; 32];
+        let n = initiator.encrypt(b"after rekey", &mut ciphertext[..27]).unwrap();
+        let mut plaintext = [0u8; 11];
+        let p = responder.decrypt(&ciphertext[..n], &mut plaintext).unwrap();
+        assert_eq!(&plaintext[..p], b"after rekey");
+    }
+
     #[test]
     fn malformed_handshake_fails_closed_without_plaintext() {
         let mut responder = NoiseSession::new(false);
