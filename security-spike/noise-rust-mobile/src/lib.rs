@@ -203,18 +203,18 @@ mod tests {
 
     #[test]
     fn xx_handshake_binds_prologue_peer_keys_and_transcript() {
-        let initiator_static = X25519::genkey();
-        let responder_static = X25519::genkey();
-        let initiator_public = X25519::pubkey(&initiator_static);
-        let responder_public = X25519::pubkey(&responder_static);
+        let initiator_static = SecureX25519::genkey();
+        let responder_static = SecureX25519::genkey();
+        let initiator_public = SecureX25519::pubkey(&initiator_static);
+        let responder_public = SecureX25519::pubkey(&responder_static);
 
-        let mut initiator_builder = HandshakeStateBuilder::<X25519>::new();
+        let mut initiator_builder = HandshakeStateBuilder::<SecureX25519>::new();
         initiator_builder.set_is_initiator(true).set_pattern(noise_xx())
             .set_prologue(PROLOGUE).set_s(initiator_static);
         let mut initiator =
             initiator_builder.build_handshake_state::<SecureChaCha20Poly1305, SecureSha256>();
 
-        let mut responder_builder = HandshakeStateBuilder::<X25519>::new();
+        let mut responder_builder = HandshakeStateBuilder::<SecureX25519>::new();
         responder_builder.set_is_initiator(false).set_pattern(noise_xx())
             .set_prologue(PROLOGUE).set_s(responder_static);
         let mut responder =
@@ -268,13 +268,13 @@ mod tests {
         let resp_static = decode_hex("4a3acbfdb163dec651dfa3194dece676d437029c62a408b4c5ea9114246e4893");
         let resp_ephemeral = decode_hex("bbdb4cdbd309f1a1f2e1456967fe288cadd6f712d65dc7b7793d5e63da6b375b");
 
-        let mut ib = HandshakeStateBuilder::<X25519>::new();
+        let mut ib = HandshakeStateBuilder::<SecureX25519>::new();
         ib.set_is_initiator(true).set_pattern(noise_xx()).set_prologue(prologue)
             .set_s(Sensitive::from(Zeroizing::new(init_static.as_slice().try_into().unwrap())))
             .set_e(Sensitive::from(Zeroizing::new(init_ephemeral.as_slice().try_into().unwrap())));
         let mut initiator = ib.build_handshake_state::<SecureChaCha20Poly1305, SecureSha256>();
 
-        let mut rb = HandshakeStateBuilder::<X25519>::new();
+        let mut rb = HandshakeStateBuilder::<SecureX25519>::new();
         rb.set_is_initiator(false).set_pattern(noise_xx()).set_prologue(prologue)
             .set_s(Sensitive::from(Zeroizing::new(resp_static.as_slice().try_into().unwrap())))
             .set_e(Sensitive::from(Zeroizing::new(resp_ephemeral.as_slice().try_into().unwrap())));
