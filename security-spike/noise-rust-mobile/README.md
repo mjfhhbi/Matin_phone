@@ -113,3 +113,8 @@ The mobile build jobs now consume the committed lockfile directly with `--locked
 The bounded Rust-only facade now accepts larger caller-owned output buffers while passing only the exact protocol-sized slice into Noise. The initial implementation incorrectly required exact caller-buffer lengths; the corrected implementation retains bounded writes and zeroes the caller's full output buffer before writing. The latest workflow run for commit `94688cdcb2b32523d9855949831361f669a5845f` passed all 10 host tests, the raw RustSec audit, and both Android arm64/API 28 and iOS arm64/iOS 15 static-library builds.
 
 The iOS workflow is being tightened to consume the committed lockfile directly with `--locked`, matching the other jobs. Additional lifecycle/retry/rekey tests are being added. These results remain CI-only; they do not establish device interoperability, a production FFI, or cryptographic approval.
+
+
+## X25519 contributory-key check (2026-12-21)
+
+The local DH adapter now checks `SharedSecret::was_contributory()` and returns a DH error for non-contributory peer public keys before copying or mixing the shared secret into Noise. This prevents a low-order/all-zero X25519 result from silently entering the handshake. A negative test uses an all-zero peer public key. The API is provided by the pinned `x25519-dalek 3.0.0` SharedSecret type; CI must pass on the exact commit before treating the regression test as validated.
