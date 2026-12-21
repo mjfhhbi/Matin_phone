@@ -106,3 +106,10 @@ The isolated spike now contains `src/session.rs`, a non-FFI, single-owner Rust f
 The facade is deliberately not exported through the C ABI. Its state-machine safety depends on validating all sequencing and lengths before calling the pinned upstream methods, which have documented panic conditions. The session tests cover a full three-message handshake, bidirectional transport, too-small buffers, tampered transport authentication and retry behavior, malformed handshake fail-closed behavior, and repeated cancellation.
 
 The mobile build jobs now consume the committed lockfile directly with `--locked`; they no longer regenerate dependency resolution independently. A successful host test run and target builds remain required before treating this facade as validated. This is still an engineering spike only: no app integration, no device interoperability, no production cryptographic approval, and no reviewed C ABI.
+
+
+## Current bounded-session validation (2026-12-21)
+
+The bounded Rust-only facade now accepts larger caller-owned output buffers while passing only the exact protocol-sized slice into Noise. The initial implementation incorrectly required exact caller-buffer lengths; the corrected implementation retains bounded writes and zeroes the caller's full output buffer before writing. The latest workflow run for commit `94688cdcb2b32523d9855949831361f669a5845f` passed all 10 host tests, the raw RustSec audit, and both Android arm64/API 28 and iOS arm64/iOS 15 static-library builds.
+
+The iOS workflow is being tightened to consume the committed lockfile directly with `--locked`, matching the other jobs. Additional lifecycle/retry/rekey tests are being added. These results remain CI-only; they do not establish device interoperability, a production FFI, or cryptographic approval.
