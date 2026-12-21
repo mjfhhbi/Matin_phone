@@ -90,6 +90,7 @@ impl NoiseSession {
     /// Reads one Noise handshake message into caller-owned memory.
     /// Any protocol failure invalidates and destroys this handshake state.
     pub fn read_handshake(&mut self, input: &[u8], out: &mut [u8]) -> Result<usize, SessionError> {
+        out.zeroize();
         if self.closed { return Err(SessionError::Closed); }
         let hs = self.handshake.as_mut().ok_or(SessionError::WrongPhase)?;
         if hs.is_write_turn() { return Err(SessionError::WrongTurn); }
@@ -109,7 +110,6 @@ impl NoiseSession {
         }
         if out.len() < needed { return Err(SessionError::BufferTooSmall); }
         if out.len() != needed { return Err(SessionError::MalformedMessage); }
-        out.zeroize();
         match hs.read_message(input, out) {
             Ok(()) => {
                 self.promote_if_complete();
@@ -138,6 +138,7 @@ impl NoiseSession {
 
     /// Decrypts into caller-owned memory. Authentication failure clears the entire output.
     pub fn decrypt(&mut self, ciphertext: &[u8], out: &mut [u8]) -> Result<usize, SessionError> {
+        out.zeroize();
         if self.closed { return Err(SessionError::Closed); }
         if ciphertext.len() < TAG_LEN || ciphertext.len() > MAX_PLAINTEXT + TAG_LEN {
             out.zeroize();
@@ -148,7 +149,6 @@ impl NoiseSession {
         if out.len() != needed { out.zeroize(); return Err(SessionError::MalformedMessage); }
         let state = self.receive.as_mut().ok_or(SessionError::WrongPhase)?;
         if state.get_next_n() == u64::MAX { self.fail_closed(); out.zeroize(); return Err(SessionError::NonceExhausted); }
-        out.zeroize();
         match state.decrypt(ciphertext, out) {
             Ok(()) => Ok(needed),
             Err(()) => {
@@ -274,7 +274,7 @@ mod tests {
         let mut responder = NoiseSession::new(false);
         let mut out = [0xa5u8; 32];
         assert_eq!(responder.read_handshake(&[0u8; 1], &mut out), Err(SessionError::MalformedMessage));
-        assert_eq!(out, [0xa5u8; 32]); // No output slice was touched before length validation.
+        assert_eq!(out, [0u8; 32]); // Error paths clear caller-owned output.
         assert!(responder.is_closed());
     }
 }
