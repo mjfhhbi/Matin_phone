@@ -1,6 +1,6 @@
-pub mod session;
-
 //! Isolated Noise-Rust compatibility spike; not a production crypto adapter.
+
+pub mod session;
 
 use chacha20poly1305::{
     AeadInPlace, ChaCha20Poly1305 as RustCryptoChaCha20Poly1305, KeyInit, Nonce, Tag,
