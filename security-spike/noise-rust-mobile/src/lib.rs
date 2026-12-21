@@ -47,19 +47,29 @@ impl DH for SecureX25519 {
 
     fn genkey() -> Self::Key {
         let secret = StaticSecret::random();
-        Self::Key::from(Zeroizing::new(*secret.as_bytes()))
+        let mut copied_bytes = *secret.as_bytes();
+        let protected = Self::Key::from(Zeroizing::new(copied_bytes));
+        copied_bytes.zeroize();
+        protected
     }
 
     fn pubkey(key: &Self::Key) -> Self::Pubkey {
-        let secret = StaticSecret::from(**key);
+        let mut copied_bytes = **key;
+        let secret = StaticSecret::from(copied_bytes);
+        copied_bytes.zeroize();
         *PublicKey::from(&secret).as_bytes()
     }
 
     fn dh(key: &Self::Key, peer: &Self::Pubkey) -> Result<Self::Output, ()> {
-        let secret = StaticSecret::from(**key);
+        let mut copied_bytes = **key;
+        let secret = StaticSecret::from(copied_bytes);
+        copied_bytes.zeroize();
         let public = PublicKey::from(*peer);
         let shared = secret.diffie_hellman(&public);
-        Ok(Self::Output::from(Zeroizing::new(*shared.as_bytes())))
+        let mut shared_bytes = *shared.as_bytes();
+        let protected = Self::Output::from(Zeroizing::new(shared_bytes));
+        shared_bytes.zeroize();
+        Ok(protected)
     }
 }
 
