@@ -75,13 +75,18 @@ unsafe fn run_buffer_op(
     written: *mut usize,
     operation: impl FnOnce(&mut NoiseSession, &[u8], &mut [u8]) -> Result<usize, SessionError>,
 ) -> i32 {
-    if handle.is_null() || written.is_null() || input_len > MAX_PLAINTEXT + 512 {
-        return ERR_INVALID_ARGUMENT;
-    }
-    if (input_len != 0 && input.is_null()) || (output_capacity != 0 && output.is_null()) {
-        return ERR_INVALID_ARGUMENT;
-    }
+    if written.is_null() { return ERR_INVALID_ARGUMENT; }
+    // Set the out-length before validating the remaining arguments so every
+    // failure with a valid out-length pointer returns a deterministic zero.
     unsafe { *written = 0; }
+    if handle.is_null()
+        || input_len > MAX_PLAINTEXT + 512
+        || output_capacity > MAX_PLAINTEXT + 512
+        || (input_len != 0 && input.is_null())
+        || (output_capacity != 0 && output.is_null())
+    {
+        return ERR_INVALID_ARGUMENT;
+    }
     let input_slice = if input_len == 0 { &[] } else {
         // SAFETY: caller guarantees a readable input range of input_len bytes.
         unsafe { slice::from_raw_parts(input, input_len) }
