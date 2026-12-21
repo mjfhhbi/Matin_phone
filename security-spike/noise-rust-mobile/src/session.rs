@@ -72,9 +72,9 @@ impl NoiseSession {
         if payload.len() > MAX_PLAINTEXT { return Err(SessionError::MessageTooLarge); }
         let overhead = hs.get_next_message_overhead();
         let needed = payload.len().checked_add(overhead).ok_or(SessionError::MessageTooLarge)?;
-        if out.len() < needed { return Err(SessionError::BufferTooSmall); }
-        if out.len() != needed { return Err(SessionError::MalformedMessage); }
-        match hs.write_message(payload, out) {
+        if out.len() < needed { out.zeroize(); return Err(SessionError::BufferTooSmall); }
+        out.zeroize();
+        match hs.write_message(payload, &mut out[..needed]) {
             Ok(()) => {
                 self.promote_if_complete();
                 Ok(needed)
@@ -109,8 +109,7 @@ impl NoiseSession {
             return Err(SessionError::MessageTooLarge);
         }
         if out.len() < needed { return Err(SessionError::BufferTooSmall); }
-        if out.len() != needed { return Err(SessionError::MalformedMessage); }
-        match hs.read_message(input, out) {
+        match hs.read_message(input, &mut out[..needed]) {
             Ok(()) => {
                 self.promote_if_complete();
                 Ok(needed)
