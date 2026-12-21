@@ -62,8 +62,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
-      - name: Resolve isolated dependency graph
-        run: cargo generate-lockfile --manifest-path "$SPIKE_MANIFEST"
       - name: Configure Android NDK linker
         run: |
           TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
