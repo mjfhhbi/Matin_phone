@@ -68,6 +68,11 @@ impl DH for SecureX25519 {
         copied_bytes.zeroize();
         let public = PublicKey::from(*peer);
         let shared = secret.diffie_hellman(&public);
+        // Reject low-order/non-contributory peer keys before Noise mixes a
+        // publicly predictable all-zero DH result into the chaining key.
+        if !shared.was_contributory() {
+            return Err(());
+        }
         let mut shared_bytes = *shared.as_bytes();
         let protected = Self::Output::from(Zeroizing::new(shared_bytes));
         shared_bytes.zeroize();
@@ -354,6 +359,13 @@ mod tests {
     fn exported_abi_version_is_stable() {
         assert_eq!(matin_phone_noise_rust_spike_abi_version(), 1);
     }
+
+    #[test]
+    fn x25519_rejects_non_contributory_all_zero_peer_key() {
+        let private = SecureX25519::genkey();
+        assert!(SecureX25519::dh(&private, &[0u8; 32]).is_err());
+    }
+
     #[test]
     fn hmac_sha256_matches_rfc4231_case_one() {
         let result = SecureSha256::hmac(&[0x0b; 20], b"Hi There");
