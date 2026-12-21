@@ -3,10 +3,65 @@
 use chacha20poly1305::{
     AeadInPlace, ChaCha20Poly1305 as RustCryptoChaCha20Poly1305, KeyInit, Nonce, Tag,
 };
-use noise_protocol::{Cipher, Hash as NoiseHash, U8Array};
-use noise_rust_crypto::sensitive::Sensitive;
+use core::ops::{Deref, DerefMut};
+use noise_protocol::{Cipher, DH, Hash as NoiseHash, U8Array};
+use x25519_dalek::{PublicKey, StaticSecret};
 use sha2::{Digest, Sha256 as Sha256Core};
 use zeroize::{Zeroize, Zeroizing};
+
+
+/// Fixed-size secret storage that is zeroized when dropped.
+struct Sensitive<A: U8Array + Zeroize>(Zeroizing<A>);
+
+impl<A: U8Array + Zeroize> Sensitive<A> {
+    fn from(value: Zeroizing<A>) -> Self { Self(value) }
+}
+
+impl<A: U8Array + Zeroize> Deref for Sensitive<A> {
+    type Target = A;
+    fn deref(&self) -> &Self::Target { &self.0 }
+}
+
+impl<A: U8Array + Zeroize> DerefMut for Sensitive<A> {
+    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.0 }
+}
+
+impl<A: U8Array + Zeroize> U8Array for Sensitive<A> {
+    fn new() -> Self { Self::from(Zeroizing::new(A::new())) }
+    fn new_with(value: u8) -> Self { Self::from(Zeroizing::new(A::new_with(value))) }
+    fn from_slice(value: &[u8]) -> Self { Self::from(Zeroizing::new(A::from_slice(value))) }
+    fn len() -> usize { A::len() }
+    fn as_slice(&self) -> &[u8] { self.0.as_slice() }
+    fn as_mut(&mut self) -> &mut [u8] { self.0.as_mut().as_mut() }
+}
+
+/// SecureX25519 provider using x25519-dalek 3.x / curve25519-dalek 5.x.
+enum SecureX25519 {}
+
+impl DH for SecureX25519 {
+    type Key = Sensitive<[u8; 32]>;
+    type Pubkey = [u8; 32];
+    type Output = Sensitive<[u8; 32]>;
+
+    fn name() -> &'static str { "25519" }
+
+    fn genkey() -> Self::Key {
+        let secret = StaticSecret::random();
+        Self::Key::from(Zeroizing::new(*secret.as_bytes()))
+    }
+
+    fn pubkey(key: &Self::Key) -> Self::Pubkey {
+        let secret = StaticSecret::from(**key);
+        *PublicKey::from(&secret).as_bytes()
+    }
+
+    fn dh(key: &Self::Key, peer: &Self::Pubkey) -> Result<Self::Output, ()> {
+        let secret = StaticSecret::from(**key);
+        let public = PublicKey::from(*peer);
+        let shared = secret.diffie_hellman(&public);
+        Ok(Self::Output::from(Zeroizing::new(*shared.as_bytes())))
+    }
+}
 
 const PROLOGUE: &[u8] = b"MatinPhone/MPHN/Noise_XX/v1";
 const MESSAGE: &[u8] = b"Matin Phone Noise-Rust mobile spike";
@@ -144,7 +199,7 @@ mod tests {
     use super::*;
     use noise_protocol::patterns::noise_xx;
     use noise_protocol::{DH, HandshakeStateBuilder};
-    use noise_rust_crypto::X25519;
+    
 
     #[test]
     fn xx_handshake_binds_prologue_peer_keys_and_transcript() {
