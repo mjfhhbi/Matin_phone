@@ -118,3 +118,29 @@ The iOS workflow is being tightened to consume the committed lockfile directly w
 ## X25519 contributory-key check (2026-12-21)
 
 The local DH adapter now checks `SharedSecret::was_contributory()` and returns a DH error for non-contributory peer public keys before copying or mixing the shared secret into Noise. This prevents a low-order/all-zero X25519 result from silently entering the handshake. A negative test uses an all-zero peer public key. The API is provided by the pinned `x25519-dalek 3.0.0` SharedSecret type; CI must pass on the exact commit before treating the regression test as validated.
+
+
+## Experimental bounded session facade and C ABI (2026-12-21)
+
+A Rust-only `NoiseSession` facade owns either one XX handshake state or the
+resulting send/receive transport states. It is intentionally non-Clone and
+accepts caller-owned bounded buffers instead of returning plaintext or
+ciphertext `Vec` values. It has explicit cancel/drop behavior, exact output
+length reporting, and clears output buffers on authentication and operation
+errors.
+
+An experimental C ABI is now provided in `src/ffi.rs`, with declarations in
+`include/matin_noise_spike.h`. It exposes create, cancel, destroy, handshake
+read/write, and transport encrypt/decrypt. It uses opaque handles, requires
+serialized calls per handle, requires destroy exactly once, catches Rust
+unwinding at the ABI boundary, and clears caller output buffers on failed
+operations. Null pointer and length combinations are checked before slice
+construction. The ABI does not make arbitrary invalid pointers or use-after-free
+safe; the C caller must obey the header contract.
+
+The C ABI is still an experiment. It has not been reviewed by an independent
+FFI/security reviewer, has not been exercised from Swift/Kotlin, and is not
+wired into either mobile app. It does not establish production readiness,
+memory-erasure guarantees for all compiler/runtime copies, or cryptographic
+approval. CI on the exact commit is required before treating it as build/test
+validated.
