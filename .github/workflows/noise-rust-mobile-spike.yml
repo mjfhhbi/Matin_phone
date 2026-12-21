@@ -90,8 +90,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
-      - name: Resolve isolated dependency graph
-        run: cargo generate-lockfile --manifest-path "$SPIKE_MANIFEST"
       - name: Build iOS static library
         run: cargo build --locked --release --manifest-path "$SPIKE_MANIFEST" --target aarch64-apple-ios
       - name: Verify static library
