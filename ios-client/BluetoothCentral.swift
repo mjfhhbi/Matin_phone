@@ -292,6 +292,9 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             pendingRestoredPeripheral = peripheral
             UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: rememberedPeripheralKey)
             status = "وضعیت Bluetooth قبلی بازیابی شد؛ در انتظار آماده‌شدن Bluetooth…"
+            if central.state == .poweredOn {
+                restoreOrReconnectAfterBluetoothReady()
+            }
         }
     }
 
