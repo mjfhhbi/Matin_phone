@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - rewrite/independent-native-core
+      - feature/ios-background-ble-restoration
   pull_request:
     branches:
       - main
