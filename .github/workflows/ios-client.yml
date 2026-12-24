@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - rewrite/independent-native-core
 
 permissions:
   contents: read
