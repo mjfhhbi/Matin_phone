@@ -4,6 +4,10 @@ import CoreBluetooth
 import UserNotifications
 import MatinPhoneProtocol
 
+/// iOS BLE central with Core Bluetooth state restoration.
+///
+/// iOS may relaunch this process after a system termination when Bluetooth
+/// events require attention. A user force-quit is intentionally not bypassed.
 final class BluetoothCentral: NSObject, ObservableObject {
     @Published private(set) var status = "در حال آماده‌سازی Bluetooth…"
     @Published private(set) var devices: [CBPeripheral] = []
@@ -12,7 +16,12 @@ final class BluetoothCentral: NSObject, ObservableObject {
 
     private var central: CBCentralManager!
     private var connectedPeripheral: CBPeripheral?
+    private var pendingRestoredPeripheral: CBPeripheral?
+    private var restoredScanServices: [CBUUID]?
     private var intentionalDisconnect = false
+    private var autoReconnectEnabled = true
+    private var reconnectWorkItem: DispatchWorkItem?
+    private var reconnectAttempt = 0
     private var rxCharacteristic: CBCharacteristic?
     private var txCharacteristic: CBCharacteristic?
     private var txNotificationsReady = false
@@ -25,6 +34,8 @@ final class BluetoothCentral: NSObject, ObservableObject {
     private let rxUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000003")
     private let txUUID = CBUUID(string: "6d617469-6e70-686f-6e65-000000000004")
     private let supportedProtocolVersion: UInt8 = 1
+    private let restorationIdentifier = "com.matinphone.client.bluetooth-central"
+    private let rememberedPeripheralKey = "MatinPhone.rememberedPeripheralUUID"
 
     var canScan: Bool { central?.state == .poweredOn }
     var isConnected: Bool { connectedPeripheral?.state == .connected }
@@ -36,7 +47,10 @@ final class BluetoothCentral: NSObject, ObservableObject {
         central = CBCentralManager(
             delegate: self,
             queue: .main,
-            options: [CBCentralManagerOptionRestoreIdentifierKey: "com.matinphone.client.bluetooth-central"]
+            options: [
+                CBCentralManagerOptionRestoreIdentifierKey: restorationIdentifier,
+                CBCentralManagerOptionShowPowerAlertKey: true
+            ]
         )
     }
 
@@ -45,7 +59,13 @@ final class BluetoothCentral: NSObject, ObservableObject {
             status = "Bluetooth آیفون روشن و آماده نیست."
             return
         }
-        if let connectedPeripheral { central.cancelPeripheralConnection(connectedPeripheral) }
+        reconnectWorkItem?.cancel()
+        reconnectWorkItem = nil
+        autoReconnectEnabled = false
+        if let connectedPeripheral {
+            intentionalDisconnect = true
+            central.cancelPeripheralConnection(connectedPeripheral)
+        }
         central.stopScan()
         devices.removeAll()
         protocolVersion = nil
@@ -64,16 +84,28 @@ final class BluetoothCentral: NSObject, ObservableObject {
             status = "ابتدا اتصال فعلی را قطع کن."
             return
         }
+        reconnectWorkItem?.cancel()
+        reconnectWorkItem = nil
+        reconnectAttempt = 0
+        autoReconnectEnabled = true
+        intentionalDisconnect = false
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: rememberedPeripheralKey)
         central.stopScan()
         connectedPeripheral = peripheral
-        intentionalDisconnect = false
         resetTransportState()
         status = "در حال اتصال به گوشی اندرویدی…"
         central.connect(peripheral, options: nil)
     }
 
     func disconnect() {
-        guard let connectedPeripheral else { return }
+        reconnectWorkItem?.cancel()
+        reconnectWorkItem = nil
+        autoReconnectEnabled = false
+        UserDefaults.standard.removeObject(forKey: rememberedPeripheralKey)
+        guard let connectedPeripheral else {
+            status = "اتصال فعالی وجود ندارد."
+            return
+        }
         status = "در حال قطع اتصال…"
         intentionalDisconnect = true
         central.cancelPeripheralConnection(connectedPeripheral)
@@ -110,23 +142,98 @@ final class BluetoothCentral: NSObject, ObservableObject {
         }
     }
 
-    private func writeNextChunk() {
-        guard let peripheral = connectedPeripheral,
-              let rx = rxCharacteristic,
-              !writeQueue.isEmpty else {
-            writeInProgress = false
+    private func restoreOrReconnectAfterBluetoothReady() {
+        if let peripheral = pendingRestoredPeripheral {
+            pendingRestoredPeripheral = nil
+            adoptRestoredPeripheral(peripheral)
             return
         }
-        writeInProgress = true
-        let chunk = writeQueue.removeFirst()
-        peripheral.writeValue(chunk, for: rx, type: .withResponse)
+
+        if let peripheral = connectedPeripheral {
+            if peripheral.state == .connected || peripheral.state == .connecting {
+                return
+            }
+            if autoReconnectEnabled {
+                beginReconnect(to: peripheral, message: "در حال بازیابی اتصال قبلی…")
+            }
+            return
+        }
+
+        guard autoReconnectEnabled,
+              let saved = UserDefaults.standard.string(forKey: rememberedPeripheralKey),
+              let identifier = UUID(uuidString: saved) else {
+            status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
+            return
+        }
+
+        if let peripheral = central.retrievePeripherals(withIdentifiers: [identifier]).first {
+            beginReconnect(to: peripheral, message: "در حال بازیابی اتصال قبلی…")
+        } else {
+            status = "گوشی قبلی هنوز در دسترس نیست؛ برای اتصال دوباره جست‌وجو کن."
+        }
+    }
+
+    private func adoptRestoredPeripheral(_ peripheral: CBPeripheral) {
+        connectedPeripheral = peripheral
+        intentionalDisconnect = false
+        autoReconnectEnabled = true
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: rememberedPeripheralKey)
+        peripheral.delegate = self
+        if peripheral.state == .connected {
+            resetTransportState()
+            status = "اتصال قبلی بازیابی شد؛ در حال بررسی سرویس و نسخه پروتکل…"
+            peripheral.discoverServices([serviceUUID])
+        } else {
+            beginReconnect(to: peripheral, message: "در حال برقراری دوباره اتصال بازیابی‌شده…")
+        }
+    }
+
+    private func beginReconnect(to peripheral: CBPeripheral, message: String) {
+        guard central.state == .poweredOn, autoReconnectEnabled else { return }
+        reconnectWorkItem?.cancel()
+        reconnectWorkItem = nil
+        connectedPeripheral = peripheral
+        peripheral.delegate = self
+        resetTransportState()
+        intentionalDisconnect = false
+        status = message
+        if peripheral.state == .connected {
+            peripheral.discoverServices([serviceUUID])
+        } else if peripheral.state != .connecting {
+            central.connect(peripheral, options: nil)
+        }
+    }
+
+    private func scheduleReconnect(to peripheral: CBPeripheral) {
+        guard autoReconnectEnabled,
+              !intentionalDisconnect,
+              UserDefaults.standard.string(forKey: rememberedPeripheralKey) == peripheral.identifier.uuidString else {
+            return
+        }
+        reconnectWorkItem?.cancel()
+        let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
+        reconnectAttempt += 1
+        status = "اتصال قطع شد؛ تلاش دوباره تا \(Int(delay)) ثانیه دیگر…"
+        let work = DispatchWorkItem { [weak self, weak peripheral] in
+            guard let self, let peripheral,
+                  self.autoReconnectEnabled,
+                  self.central.state == .poweredOn else { return }
+            self.beginReconnect(to: peripheral, message: "در حال اتصال مجدد به گوشی اندرویدی…")
+        }
+        reconnectWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func failCurrentConnection(_ message: String) {
         status = message
         protocolVersion = nil
         canSendDiagnosticPing = false
-        if let connectedPeripheral { central.cancelPeripheralConnection(connectedPeripheral) }
+        autoReconnectEnabled = false
+        reconnectWorkItem?.cancel()
+        if let connectedPeripheral {
+            intentionalDisconnect = true
+            central.cancelPeripheralConnection(connectedPeripheral)
+        }
     }
 
     private func resetTransportState() {
@@ -156,7 +263,13 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn:
-            status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
+            restoreOrReconnectAfterBluetoothReady()
+            if let services = restoredScanServices, !services.isEmpty {
+                restoredScanServices = nil
+                central.scanForPeripherals(withServices: services, options: [
+                    CBCentralManagerScanOptionAllowDuplicatesKey: false
+                ])
+            }
         case .poweredOff:
             central.stopScan()
             clearConnection(notifyIfUnexpected: true)
@@ -180,15 +293,18 @@ extension BluetoothCentral: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
-        guard let peripherals = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
-              let peripheral = peripherals.first(where: { $0.state == .connected }) else { return }
-        connectedPeripheral = peripheral
-        intentionalDisconnect = false
-        protocolVersion = nil
-        resetTransportState()
-        peripheral.delegate = self
-        status = "اتصال قبلی بازیابی شد؛ در حال بررسی سرویس و نسخه پروتکل…"
-        peripheral.discoverServices([serviceUUID])
+        restoredScanServices = state[CBCentralManagerRestoredStateScanServicesKey] as? [CBUUID]
+        if let peripherals = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
+           let peripheral = peripherals.first(where: {
+               $0.identifier.uuidString == UserDefaults.standard.string(forKey: rememberedPeripheralKey)
+           }) ?? peripherals.first {
+            pendingRestoredPeripheral = peripheral
+            UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: rememberedPeripheralKey)
+            status = "وضعیت Bluetooth قبلی بازیابی شد؛ در انتظار آماده‌شدن Bluetooth…"
+            if central.state == .poweredOn {
+                restoreOrReconnectAfterBluetoothReady()
+            }
+        }
     }
 
     func centralManager(
@@ -207,6 +323,9 @@ extension BluetoothCentral: CBCentralManagerDelegate {
             central.cancelPeripheralConnection(peripheral)
             return
         }
+        reconnectAttempt = 0
+        reconnectWorkItem?.cancel()
+        reconnectWorkItem = nil
         status = "اتصال Bluetooth برقرار شد؛ در حال بررسی سرویس و نسخه پروتکل…"
         peripheral.delegate = self
         peripheral.discoverServices([serviceUUID])
@@ -218,10 +337,9 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         error: Error?
     ) {
         guard peripheral.identifier == connectedPeripheral?.identifier else { return }
-        connectedPeripheral = nil
-        protocolVersion = nil
         resetTransportState()
         status = "اتصال برقرار نشد: \(error?.localizedDescription ?? "خطای نامشخص")"
+        scheduleReconnect(to: peripheral)
     }
 
     func centralManager(
@@ -236,8 +354,15 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         resetTransportState()
         let wasIntentional = intentionalDisconnect
         intentionalDisconnect = false
-        if !wasIntentional { DisconnectNotification.shared.notifyDisconnected() }
-        status = error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد."
+        if wasIntentional {
+            status = "اتصال قطع شد."
+        } else {
+            status = error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد؛ تلاش برای بازیابی ادامه دارد."
+            DisconnectNotification.shared.notifyDisconnected()
+            if autoReconnectEnabled {
+                beginReconnect(to: peripheral, message: "اتصال قطع شد؛ در حال اتصال مجدد…")
+            }
+        }
     }
 }
 
@@ -309,7 +434,6 @@ extension BluetoothCentral: CBPeripheralDelegate {
         do {
             let frames = try frameStream.append(data)
             if !frames.isEmpty {
-                // Do not surface or process unauthenticated payload bytes.
                 status = "فریم آزمایشی از Android دریافت شد؛ محتوای آن به‌دلیل نبود رمزنگاری دور ریخته شد."
             }
         } catch {
@@ -355,6 +479,18 @@ extension BluetoothCentral: CBPeripheralDelegate {
         } else {
             writeNextChunk()
         }
+    }
+
+    private func writeNextChunk() {
+        guard let peripheral = connectedPeripheral,
+              let rx = rxCharacteristic,
+              !writeQueue.isEmpty else {
+            writeInProgress = false
+            return
+        }
+        writeInProgress = true
+        let chunk = writeQueue.removeFirst()
+        peripheral.writeValue(chunk, for: rx, type: .withResponse)
     }
 }
 
