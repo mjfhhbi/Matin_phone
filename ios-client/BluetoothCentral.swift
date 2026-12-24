@@ -149,8 +149,17 @@ final class BluetoothCentral: NSObject, ObservableObject {
             return
         }
 
-        guard connectedPeripheral == nil,
-              autoReconnectEnabled,
+        if let peripheral = connectedPeripheral {
+            if peripheral.state == .connected || peripheral.state == .connecting {
+                return
+            }
+            if autoReconnectEnabled {
+                beginReconnect(to: peripheral, message: "در حال بازیابی اتصال قبلی…")
+            }
+            return
+        }
+
+        guard autoReconnectEnabled,
               let saved = UserDefaults.standard.string(forKey: rememberedPeripheralKey),
               let identifier = UUID(uuidString: saved) else {
             status = "Bluetooth آماده است. گوشی اندرویدی را جست‌وجو کن."
