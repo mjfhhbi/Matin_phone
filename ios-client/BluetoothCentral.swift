@@ -342,15 +342,15 @@ extension BluetoothCentral: CBCentralManagerDelegate {
         resetTransportState()
         let wasIntentional = intentionalDisconnect
         intentionalDisconnect = false
-        if !wasIntentional {
+        if wasIntentional {
+            status = "اتصال قطع شد."
+        } else {
+            status = error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد؛ تلاش برای بازیابی ادامه دارد."
             DisconnectNotification.shared.notifyDisconnected()
             if autoReconnectEnabled {
                 beginReconnect(to: peripheral, message: "اتصال قطع شد؛ در حال اتصال مجدد…")
             }
         }
-        status = wasIntentional
-            ? "اتصال قطع شد."
-            : (error.map { "اتصال قطع شد: \($0.localizedDescription)" } ?? "اتصال قطع شد؛ تلاش برای بازیابی ادامه دارد.")
     }
 }
 
