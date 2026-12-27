@@ -124,12 +124,15 @@ impl NoiseSession {
 
     /// Encrypts a transport message without allocating or returning plaintext/ciphertext Vecs.
     pub fn encrypt(&mut self, plaintext: &[u8], out: &mut [u8]) -> Result<usize, SessionError> {
+        // Clear the complete caller-owned output on entry. This avoids leaving
+        // stale bytes in unused capacity and guarantees zeroed output on errors.
+        out.zeroize();
         if self.closed { return Err(SessionError::Closed); }
         if plaintext.len() > MAX_PLAINTEXT { return Err(SessionError::MessageTooLarge); }
         let needed = plaintext.len().checked_add(TAG_LEN).ok_or(SessionError::MessageTooLarge)?;
-        if out.len() < needed { out.zeroize(); return Err(SessionError::BufferTooSmall); }
+        if out.len() < needed { return Err(SessionError::BufferTooSmall); }
         let state = self.send.as_mut().ok_or(SessionError::WrongPhase)?;
-        if state.get_next_n() == u64::MAX { self.fail_closed(); out.zeroize(); return Err(SessionError::NonceExhausted); }
+        if state.get_next_n() == u64::MAX { self.fail_closed(); return Err(SessionError::NonceExhausted); }
         // The public facade accepts any sufficiently large caller buffer, but
         // Noise's cipher API requires an exact-sized output slice.
         state.encrypt(plaintext, &mut out[..needed]);
