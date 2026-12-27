@@ -27,10 +27,26 @@ enum matin_noise_status {
     MATIN_NOISE_ERR_PANIC = -127
 };
 
-/* Destroy each non-null handle exactly once. Serialize all calls per handle.
- * Buffers must be valid, writable/readable as indicated, and non-overlapping.
- * A null input is allowed only when input_len is zero; a null output is allowed
- * only when output_capacity is zero. written must always be non-null.
+/*
+ * Handle lifetime and concurrency:
+ * - Use only a live handle returned by create; never fabricate or reuse one.
+ * - Serialize every operation on a handle, including cancel and destroy.
+ * - Do not race any operation with destroy; destroy a non-null handle once.
+ * - After destroy, the handle is invalid and must never be used again.
+ *
+ * Buffer contract for every *_handshake, *_encrypt and *_decrypt call:
+ * - input points to input_len readable bytes (or is null only when input_len=0).
+ * - output points to output_capacity writable bytes (or is null only when
+ *   output_capacity=0).
+ * - written is always non-null, correctly aligned for size_t, writable, and
+ *   points to a complete size_t object.
+ * - input, output, and written memory ranges must not overlap each other.
+ * - All pointed-to memory must remain valid for the duration of the call.
+ * - On entry, *written is set to zero. On failure, output is cleared when its
+ *   range is valid; on success, *written is the exact number of output bytes.
+ *
+ * This API cannot validate arbitrary pointer validity, alignment, aliasing, or
+ * handle provenance. Violating this contract is undefined behavior.
  */
 matin_noise_session *matin_noise_session_create(bool initiator);
 int32_t matin_noise_session_cancel(matin_noise_session *handle);
