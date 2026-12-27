@@ -1,0 +1,202 @@
+name: Cross-platform source validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".gitmodules"
+      - "vendor/EZcall"
+      - "scripts/**"
+      - ".github/workflows/android-ci.yml"
+  pull_request:
+    paths:
+      - ".gitmodules"
+      - "vendor/EZcall"
+      - "scripts/**"
+      - ".github/workflows/android-ci.yml"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+concurrency:
+  group: matin-phone-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  offline-audit:
+    name: Offline source audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Test offline audit rules
+        run: python3 scripts/test_offline_audit.py
+
+      - name: Generate offline source report
+        run: python3 scripts/audit_offline.py --root vendor/EZcall --output offline-audit.json
+
+      - name: Upload offline source report
+        uses: actions/upload-artifact@v4
+        with:
+          name: matin-phone-offline-audit
+          path: offline-audit.json
+          if-no-files-found: error
+          retention-days: 14
+
+  offline-release-gate:
+    name: Block releases until strict offline
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Require strict-offline source
+        run: python3 scripts/audit_offline.py --root vendor/EZcall --strict
+
+  android:
+    name: Android Sender and Receiver
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          printf "y\\n%.0s" {1..100} | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Probe Android 8/9 Receiver compatibility (non-blocking)
+        continue-on-error: true
+        shell: bash
+        working-directory: vendor/EZcall/android
+        run: |
+          set -eu
+          cp receiver/build.gradle.kts /tmp/receiver-build.gradle.kts
+          trap 'cp /tmp/receiver-build.gradle.kts receiver/build.gradle.kts' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("receiver/build.gradle.kts")
+          source = path.read_text(encoding="utf-8")
+          if source.count("minSdk = 29") != 1:
+              raise SystemExit("Expected exactly one receiver minSdk = 29")
+          path.write_text(source.replace("minSdk = 29", "minSdk = 26", 1), encoding="utf-8")
+          PY
+          ./gradlew --no-daemon :receiver:assembleDebug :receiver:lintDebug
+
+      - name: Build Sender and Receiver and run unit tests
+        working-directory: vendor/EZcall/android
+        run: ./gradlew --no-daemon :app:assembleDebug :receiver:assembleDebug :app:testDebugUnitTest :receiver:testDebugUnitTest
+
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezcall-upstream-debug-apks
+          path: |
+            vendor/EZcall/android/app/build/outputs/apk/debug/*.apk
+            vendor/EZcall/android/receiver/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    name: iOS 16+ main app build and unsigned IPA
+    runs-on: macos-26-intel
+    steps:
+      - name: Checkout pinned source
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26"
+
+      - name: Install pinned WebRTC framework
+        run: python3 ios/prepare-webrtc.py
+        working-directory: vendor/EZcall
+
+      - name: Prepare Matin Phone iOS sideload target
+        run: |
+          python3 scripts/prepare_ios_legacy.py --root vendor/EZcall/ios
+
+      - name: Build iOS main app for iOS 16+ simulator
+        working-directory: vendor/EZcall
+        run: |
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/MatinPhoneDerivedData-iOS16 \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Run Swift protocol fixture checks
+        working-directory: vendor/EZcall
+        run: |
+          xcrun --sdk macosx swiftc \
+            ios/ezcall/RelayWire.swift \
+            ios/ezcall/LocalData.swift \
+            ios/ezcall/DialLink.swift \
+            ios/ezcall/SmsWorkflow.swift \
+            ios/ezcall/RelayPasscode.swift \
+            ios/Checks/WireCheck.swift \
+            -o /tmp/matin-phone-wire-check
+          /tmp/matin-phone-wire-check tests/protocol-v1.json tests/protocol-scenario.json
+          swift ios/Checks/CallRoutingCheck.swift
+
+      - name: Build unsigned iOS device app
+        working-directory: vendor/EZcall
+        run: |
+          xcodebuild -project ios/ezcall.xcodeproj \
+            -scheme ezcall \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath /tmp/MatinPhoneDeviceDerivedData \
+            EZCALL_BUNDLE_IDENTIFIER=com.matinphone.app \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO build
+          APP_PATH=/tmp/MatinPhoneDeviceDerivedData/Build/Products/Release-iphoneos/ezcall.app
+          test -d "$APP_PATH"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")" = "com.matinphone.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")" = "Matin Phone"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist")" = "16.0"
+          mkdir -p /tmp/matinphone-ipa/Payload
+          cp -R "$APP_PATH" /tmp/matinphone-ipa/Payload/MatinPhone.app
+          (cd /tmp/matinphone-ipa && /usr/bin/zip -qry /tmp/MatinPhone-unsigned.ipa Payload)
+          test -s /tmp/MatinPhone-unsigned.ipa
+          /usr/bin/unzip -t /tmp/MatinPhone-unsigned.ipa
+
+      - name: Upload unsigned iOS IPA for AltStore signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: matin-phone-unsigned-ipa
+          path: /tmp/MatinPhone-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
