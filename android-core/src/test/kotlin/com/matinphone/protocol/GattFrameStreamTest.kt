@@ -69,4 +69,35 @@ class GattFrameStreamTest {
         assertEquals(1, frames.size)
         assertEquals(1L, frames.single().sequence)
     }
+
+    @Test fun reassemblesLargeFrameAcrossSmallBleFragments() {
+        val payload = ByteArray(64 * 1024) { (it * 31).toByte() }
+        val original = WireFrame(6, 0x1234, payload)
+        val encoded = FrameCodec.encode(original)
+        val stream = GattFrameStream()
+        val decoded = mutableListOf<WireFrame>()
+        var offset = 0
+        while (offset < encoded.size) {
+            val end = minOf(offset + 19, encoded.size)
+            decoded += stream.append(encoded.copyOfRange(offset, end))
+            offset = end
+        }
+        assertEquals(1, decoded.size)
+        assertEquals(original.type, decoded.single().type)
+        assertEquals(original.sequence, decoded.single().sequence)
+        org.junit.Assert.assertArrayEquals(payload, decoded.single().payload)
+        assertEquals(0, stream.bufferedByteCount)
+    }
+
+    @Test fun malformedFrameDoesNotPoisonNextStreamAfterReset() {
+        val stream = GattFrameStream()
+        val malformed = FrameCodec.encode(WireFrame(5, 1, byteArrayOf())).also { it[5] = 99 }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            stream.append(malformed)
+        }
+        val valid = FrameCodec.encode(WireFrame(5, 2, byteArrayOf(7)))
+        val decoded = stream.append(valid)
+        assertEquals(2L, decoded.single().sequence)
+        org.junit.Assert.assertArrayEquals(byteArrayOf(7), decoded.single().payload)
+    }
 }

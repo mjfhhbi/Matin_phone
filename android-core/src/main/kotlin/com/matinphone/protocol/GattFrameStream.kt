@@ -8,52 +8,76 @@ package com.matinphone.protocol
  * buffered bytes and throws; callers should terminate/reset the transport.
  */
 class GattFrameStream {
-    private var pending = ByteArray(0)
+    // Keep spare capacity between BLE fragments. Appending to a growing
+    // ByteArray on every ATT packet would repeatedly copy the entire prefix.
+    private var pending = ByteArray(HEADER_BYTES)
+    private var pendingCount = 0
 
     fun append(chunk: ByteArray): List<WireFrame> {
         val frames = mutableListOf<WireFrame>()
         var offset = 0
 
         while (offset < chunk.size) {
-            if (pending.size < HEADER_BYTES) {
-                val count = minOf(HEADER_BYTES - pending.size, chunk.size - offset)
-                pending += chunk.copyOfRange(offset, offset + count)
+            if (pendingCount < HEADER_BYTES) {
+                val count = minOf(HEADER_BYTES - pendingCount, chunk.size - offset)
+                appendBytes(chunk, offset, count)
                 offset += count
-                if (pending.size < HEADER_BYTES) break
+                if (pendingCount < HEADER_BYTES) break
             }
 
             val expectedSize = try {
                 expectedFrameSize()
             } catch (error: IllegalArgumentException) {
-                pending = ByteArray(0)
+                clearPending()
                 throw error
             }
-            val remaining = expectedSize - pending.size
+            val remaining = expectedSize - pendingCount
             if (remaining > 0) {
                 val count = minOf(remaining, chunk.size - offset)
-                pending += chunk.copyOfRange(offset, offset + count)
+                appendBytes(chunk, offset, count)
                 offset += count
             }
 
-            if (pending.size == expectedSize) {
-                frames += try {
-                    FrameCodec.decode(pending)
+            if (pendingCount == expectedSize) {
+                try {
+                    frames += FrameCodec.decode(pending.copyOf(expectedSize))
                 } catch (error: IllegalArgumentException) {
-                    pending = ByteArray(0)
+                    clearPending()
                     throw error
                 }
-                pending = ByteArray(0)
+                clearPending()
             }
         }
         return frames
     }
 
     fun reset() {
-        pending = ByteArray(0)
+        clearPending()
     }
 
     val bufferedByteCount: Int
-        get() = pending.size
+        get() = pendingCount
+
+    private fun appendBytes(source: ByteArray, offset: Int, count: Int) {
+        if (count == 0) return
+        val required = pendingCount + count
+        require(required <= MAX_FRAME_BYTES) { "Buffered frame exceeds maximum size" }
+        if (required > pending.size) {
+            var capacity = pending.size
+            while (capacity < required) {
+                capacity = minOf(capacity * 2, MAX_FRAME_BYTES)
+            }
+            pending = pending.copyOf(capacity)
+        }
+        System.arraycopy(source, offset, pending, pendingCount, count)
+        pendingCount = required
+    }
+
+    private fun clearPending() {
+        // Clear consumed bytes before reusing the backing array.
+        pending.fill(0, 0, pendingCount)
+        pendingCount = 0
+    }
 
     private fun expectedFrameSize(): Int {
         require(pending.copyOfRange(0, 4).contentEquals(MAGIC)) { "Invalid stream frame magic" }
@@ -74,6 +98,7 @@ class GattFrameStream {
 
     private companion object {
         const val HEADER_BYTES = 14
+        const val MAX_FRAME_BYTES = HEADER_BYTES + FrameCodec.MAX_PAYLOAD_BYTES
         val MAGIC = byteArrayOf(0x4d, 0x50, 0x48, 0x4e)
     }
 }
