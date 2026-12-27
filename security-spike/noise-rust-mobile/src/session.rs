@@ -127,11 +127,12 @@ impl NoiseSession {
         if self.closed { return Err(SessionError::Closed); }
         if plaintext.len() > MAX_PLAINTEXT { return Err(SessionError::MessageTooLarge); }
         let needed = plaintext.len().checked_add(TAG_LEN).ok_or(SessionError::MessageTooLarge)?;
-        if out.len() < needed { return Err(SessionError::BufferTooSmall); }
-        if out.len() != needed { return Err(SessionError::MalformedMessage); }
+        if out.len() < needed { out.zeroize(); return Err(SessionError::BufferTooSmall); }
         let state = self.send.as_mut().ok_or(SessionError::WrongPhase)?;
-        if state.get_next_n() == u64::MAX { self.fail_closed(); return Err(SessionError::NonceExhausted); }
-        state.encrypt(plaintext, out);
+        if state.get_next_n() == u64::MAX { self.fail_closed(); out.zeroize(); return Err(SessionError::NonceExhausted); }
+        // The public facade accepts any sufficiently large caller buffer, but
+        // Noise's cipher API requires an exact-sized output slice.
+        state.encrypt(plaintext, &mut out[..needed]);
         Ok(needed)
     }
 
@@ -144,11 +145,10 @@ impl NoiseSession {
             return Err(SessionError::MalformedMessage);
         }
         let needed = ciphertext.len() - TAG_LEN;
-        if out.len() < needed { return Err(SessionError::BufferTooSmall); }
-        if out.len() != needed { out.zeroize(); return Err(SessionError::MalformedMessage); }
+        if out.len() < needed { out.zeroize(); return Err(SessionError::BufferTooSmall); }
         let state = self.receive.as_mut().ok_or(SessionError::WrongPhase)?;
         if state.get_next_n() == u64::MAX { self.fail_closed(); out.zeroize(); return Err(SessionError::NonceExhausted); }
-        match state.decrypt(ciphertext, out) {
+        match state.decrypt(ciphertext, &mut out[..needed]) {
             Ok(()) => Ok(needed),
             Err(()) => {
                 out.zeroize();
@@ -230,6 +230,25 @@ mod tests {
         let n = b.encrypt(reply, &mut encrypted[..reply.len() + TAG_LEN]).unwrap();
         let p = a.decrypt(&encrypted[..n], &mut plain[..reply.len()]).unwrap();
         assert_eq!(&plain[..p], reply);
+    }
+
+    #[test]
+    fn transport_accepts_oversized_caller_buffers_and_zeroes_unused_output() {
+        let mut initiator = NoiseSession::new(true);
+        let mut responder = NoiseSession::new(false);
+        exchange_handshake(&mut initiator, &mut responder);
+
+        let message = b"buffer capacity exceeds message";
+        let mut ciphertext = [0xa5u8; 256];
+        let n = initiator.encrypt(message, &mut ciphertext).unwrap();
+        assert_eq!(n, message.len() + TAG_LEN);
+        assert!(ciphertext[n..].iter().all(|byte| *byte == 0));
+
+        let mut plaintext = [0xa5u8; 256];
+        let p = responder.decrypt(&ciphertext[..n], &mut plaintext).unwrap();
+        assert_eq!(p, message.len());
+        assert_eq!(&plaintext[..p], message);
+        assert!(plaintext[p..].iter().all(|byte| *byte == 0));
     }
 
     #[test]
