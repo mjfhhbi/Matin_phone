@@ -23,6 +23,10 @@ jobs:
         run: |
           cargo test --locked --manifest-path "$SPIKE_MANIFEST"
           cp security-spike/noise-rust-mobile/Cargo.lock /tmp/noise-rust-mobile-Cargo.lock
+      - name: Compile the public C and C++ header contracts
+        run: |
+          printf '#include "matin_noise_spike.h"\nint main(void) { return MATIN_NOISE_OK; }\n' | cc -x c -std=c11 -Wall -Wextra -Werror -fsyntax-only -I security-spike/noise-rust-mobile/include -
+          printf '#include "matin_noise_spike.h"\nint main() { return MATIN_NOISE_OK; }\n' | c++ -x c++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only -I security-spike/noise-rust-mobile/include -
       - name: Preserve resolved lockfile for review
         uses: actions/upload-artifact@v4
         with:
