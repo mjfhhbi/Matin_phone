@@ -104,3 +104,22 @@ jobs:
           path: security-spike/noise-rust-mobile/target/aarch64-apple-ios/release/libmatin_phone_noise_rust_mobile_spike.a
           if-no-files-found: error
           retention-days: 7
+
+
+  c-abi-host:
+    name: C header and linked ABI round-trip
+    needs: protocol-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build host static library
+        run: cargo build --locked --release --manifest-path "$SPIKE_MANIFEST"
+      - name: Compile and run C ABI handshake and transport test
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror \
+            -I security-spike/noise-rust-mobile/include \
+            security-spike/noise-rust-mobile/tests/ffi_roundtrip.c \
+            security-spike/noise-rust-mobile/target/release/libmatin_phone_noise_rust_mobile_spike.a \
+            -ldl -lpthread -lm -lrt -lutil -o /tmp/matin-noise-ffi-test
+          /tmp/matin-noise-ffi-test
